@@ -38,4 +38,5 @@
 - **rc03 起 `miuix-icons` 被删**，改名为 `miuix-icons-symbol`（artifact: `miuix-icons-symbol-android`）；`Glass.*` 图标集不再提供，全部换 `Symbol.*`。`Home` 无同名符号（用 `HomeButton`），`Close` 用 `Close1/2/3`。
 - **`miuix-nav` 依赖 `androidx.navigationevent:navigationevent-compose:1.2.0`**（传递依赖，不用手写版本），并且要求 `NavKey` 在持久化栈时 `@Serializable`；本工程用 `navBackStackOf` 内存栈，不引 serialization 插件。
 - 主题包 rc03 起 `MiuixIndication(color=...)` 改为 `rememberMiuixIndication(onBackground, background)`。
+- **miuix 0.9.5-rc04 的 AAR 是 JVM target 21 编的**：本模块 `compileOptions` 必须 `VERSION_21`。否则 compose 内联函数（`NavDisplay`/`entry`）报 `Cannot inline bytecode built with JVM target 21 into bytecode that is being built with JVM target 11`。AGP 9 内置 Kotlin 的 jvmTarget 由 `targetCompatibility` 推导，别另外配 `kotlinOptions`（KGP 没应用）。
 - compileSdk 37.2 需要 `platforms;android-37.2`，CI 里已装；buildToolsVersion 固定 36.0.0。

@@ -113,9 +113,14 @@ android {
         }
     }
 
+    // JVM 21：miuix 0.9.5-rc04 的 AAR 是用 JVM target 21 编的，compose inline 函数
+    // （NavDisplay/entry）会把库里的 21 字节码内联进本模块；本模块若用 11，Kotlin 直接报
+    // "Cannot inline bytecode built with JVM target 21 into bytecode that is being built
+    // with JVM target 11"。AGP 9 内置 Kotlin 由 targetCompatibility 推导 jvmTarget，
+    // 所以这里必须跟着升到 21（minSdk 33 支持 class file 65）。
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
     }
     buildFeatures {
         compose = true
