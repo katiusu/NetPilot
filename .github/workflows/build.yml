@@ -55,7 +55,7 @@ jobs:
 
       # 契约测试（Effective 的纯函数矩阵）。CI 是唯一编译环境，所以测试必须在这里跑。
       - name: Unit tests
-        run: ./gradlew :app:testReleaseUnitTest --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g"
+        run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g"
 
       - name: Gradle build
         run: ./gradlew :app:assembleRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g"

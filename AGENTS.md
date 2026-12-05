@@ -6,7 +6,8 @@
 
 - 本地不跑 `./gradlew`、不跑 `kotlinc`、不产出 APK。唯一的编译环境是 `.github/workflows/build.yml`。
 - 一次改动**全部做完再推**：禁止「改一点 → push → 看 CI」的一步一推。推之前先做静态核对（见第 4 节）。
-- CI 会依次跑：`tools/guard_state.sh` → `:app:testReleaseUnitTest` → `:app:assembleRelease` → APK 结构校验。
+- CI 会依次跑：`tools/guard_state.sh` → `:app:testDebugUnitTest` → `:app:assembleRelease` → APK 结构校验。
+- **AGP 9 不再生成 release 变体的单元测试任务**（`testReleaseUnitTest` 会报 task not found）；单测统一跑 `testDebugUnitTest`。
 - 安装到真机：`pm install` 不能直接读 `/sdcard`（system_server 无 fuse 权限，avc denied），先 `cp` 到 `/data/local/tmp` 再 `pm install -r`。
 
 ## 2. 状态：一个开关只有一个「有效值」函数

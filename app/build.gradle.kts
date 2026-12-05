@@ -152,6 +152,7 @@ dependencies {
     implementation(libs.shizuku.provider)
     implementation(libs.hiddenapibypass)
 
-    // 纯 JVM 契约测试（Effective 的策略矩阵）。CI 的 :app:testReleaseUnitTest 靠它跑。
+    // 纯 JVM 契约测试（Effective 的策略矩阵）。CI 的 :app:testDebugUnitTest 靠它跑。
+    // 注意：AGP 9 不再生成 release 变体单测任务，写 testReleaseUnitTest 会 task not found。
     testImplementation(libs.junit)
 }

@@ -15,7 +15,7 @@
 - 不本地跑 gradle / 不本地编译；只允许 `grep`、`python`、源码静态检查。
 - 全部任务完成后**一次** push；push 前必须跑完 Phase 5 的静态门禁。
 - 每个开关只有一个 effective 函数；**未配置 ≠ 关闭**；副作用只允许在唯一 setter 里发生。
-- 新增行为改动必须带单元测试（`app/src/test`），CI 加 `:app:testReleaseUnitTest`。
+- 新增行为改动必须带单元测试（`app/src/test`），CI 加 `:app:testDebugUnitTest`（AGP 9 不生成 release 变体单测任务）。
 - 不新增第三方依赖（miuix 内部模块替换除外）。
 - 版本号：versionCode 27 / versionName "2.0.4"。
 
@@ -125,7 +125,7 @@
 
 ### Task 14: 防回归守卫
 - [ ] `tools/guard_state.sh`：非 `Effective.kt` 读 `MonitorSettings.KEY_*` → 报错；第二处写 `KEY_ENABLED` → 报错
-- [ ] CI `build.yml` 加 `:app:testReleaseUnitTest` 与两个脚本步骤
+- [ ] CI `build.yml` 加 `:app:testDebugUnitTest` 与两个脚本步骤
 - [ ] commit
 
 ## Phase 6 — 发布
@@ -138,7 +138,7 @@
 
 ## Acceptance
 
-- [ ] `:app:testReleaseUnitTest` 全绿（新增 ≥12 条用例）
+- [ ] `:app:testDebugUnitTest` 全绿（新增 ≥12 条用例）
 - [ ] 静态门禁 0 MISSING；两条 grep 守卫通过
 - [ ] CI artifact 可安装，2.0.4 冷启动无崩溃
 - [ ] 双卡页打开降级 → 引擎日志不再打印「未启用」；关开关 → 磁贴显示已停止

@@ -32,7 +32,7 @@
 
 ## 质量门禁
 - 新增 `core/state/Effective.kt` 契约测试（JVM 单测，不依赖 Android 框架）。
-- CI 依次执行：状态真源守卫（`tools/guard_state.sh`）→ 单测（`:app:testReleaseUnitTest`）→ release 构建 → APK 结构校验。
+- CI 依次执行：状态真源守卫（`tools/guard_state.sh`）→ 单测（`:app:testDebugUnitTest`）→ release 构建 → APK 结构校验。
 
 ## 升级提示
 - 旧版本导出的配置（不含 ICCID）仍可导入。
