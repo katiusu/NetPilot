@@ -7,7 +7,9 @@ import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.ChevronForward
+import top.yukonga.miuix.kmp.icon.symbol.Next
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -27,7 +29,8 @@ internal fun AppArrowPreference(
         enabled = enabled,
         endActions = {
             Icon(
-                imageVector = MiuixIcons.Glass.ChevronForward,
+                // 与 miuix ArrowPreference 一致：Next 符号 + Light 字重。
+                imageVector = MiuixIcons.Symbol.Next.toImageVector(weight = SymbolWeights.Light),
                 contentDescription = null,
                 modifier = Modifier.size(16.dp),
                 tint = if (enabled) colors.onSurfaceVariantActions else colors.disabledOnSecondaryVariant,

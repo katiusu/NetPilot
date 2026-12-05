@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.Composable
 import io.github.katiusu.netpilot.ui.screen.about.LicensePageContent
 import io.github.katiusu.netpilot.ui.theme.AppTheme
 import io.github.katiusu.netpilot.ui.util.applyWindowBackground
@@ -33,8 +34,21 @@ class LicenseActivity : ComponentActivity() {
 
         setContent {
             AppTheme(themeMode = themeMode) {
-                LicensePageContent(onBack = { finish() }, isBlurEnabled = isBlurEnabled)
+                LicenseScreen(onBack = { finish() }, isBlurEnabled = isBlurEnabled)
             }
         }
     }
+}
+
+/**
+ * 许可证页本体：Activity 与 NavDisplay 的 entry 都渲染它。
+ *
+ * 实际内容仍在 [LicensePageContent]（自带顶栏与返回箭头），这里只做入口收敛。
+ */
+@Composable
+fun LicenseScreen(
+    onBack: () -> Unit,
+    isBlurEnabled: Boolean = true,
+) {
+    LicensePageContent(onBack = onBack, isBlurEnabled = isBlurEnabled)
 }

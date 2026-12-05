@@ -5,7 +5,6 @@ import io.github.katiusu.netpilot.prefs.ConfigState
 import android.content.Context
 import io.github.katiusu.netpilot.core.datacard.DataCardEngine
 import io.github.katiusu.netpilot.core.datacard.DataCardStore
-import io.github.katiusu.netpilot.core.datacard.DataCardStrategy
 import io.github.katiusu.netpilot.core.datacard.SimReader
 import io.github.katiusu.netpilot.core.datacard.SimSlotInfo
 import io.github.katiusu.netpilot.core.keepalive.KeepAliveScheduler
@@ -23,6 +22,7 @@ import io.github.katiusu.netpilot.core.monitor.SignalSnapshot
 import io.github.katiusu.netpilot.core.priv.ControlManager
 import io.github.katiusu.netpilot.core.priv.WriteDiag
 import io.github.katiusu.netpilot.core.radio.BasebandDetector
+import io.github.katiusu.netpilot.core.state.Effective
 import io.github.katiusu.netpilot.prefs.PrefsStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -102,10 +102,10 @@ object NetPilot {
         // 反向门控：网络质量降级的执行者在 monitor 侧，但「当前默认数据卡开没开这条
         // 策略」在 datacard 侧。这里把判定注入 hub，engine 只问结果，不 import datacard，
         // 两个包因此不会成环。关掉策略后已有降级仍会走正常恢复路径，不会被永久锁在 4G。
+        // 判定本身收敛在 Effective：没配置过的卡按默认策略（允许），不再因为
+        // policies 里没有这条记录就判 null 跳过 —— 那正是「界面有默认、执行侧判不存在」的分叉。
         NetPilotEvents.qualityDowngradeAllowed = { subId ->
-            val policy = DataCardStore.policies(app)[subId]
-            policy != null &&
-                DataCardStrategy.NETWORK_QUALITY in DataCardEngine.effectiveStrategies(policy)
+            Effective.allowsQualityDowngrade(app, subId)
         }
         NetPilotEvents.onMonitorStateChanged = { running ->
             LogStore.debug(TAG, "监控状态变化：running=$running")
@@ -274,7 +274,13 @@ object NetPilot {
 
     // ---------------- 网络质量自动降级 ----------------
 
-    fun autoDowngradeEnabled(): Boolean = ConfigState.bool(MonitorSettings.KEY_ENABLED, MonitorSettings.DEFAULT_ENABLED)
+    /**
+     * 配置层开关（不看运行时「用户停止」）。
+     *
+     * 读的是 [Effective] 的真源，不再自己拼 ConfigState —— 否则界面/磁贴/门面的
+     * 「开启」会各说各话。要不要真的跑请用 [Effective.autoDowngradeRequested]。
+     */
+    fun autoDowngradeEnabled(): Boolean = Effective.configured()
 
     fun thresholds(): DowngradeThresholds = MonitorSettings.thresholds()
 
@@ -287,6 +293,13 @@ object NetPilot {
     /** 开关自动降级；顺带起停前台服务，避免「开关开着但服务没跑」的假状态。 */
     fun setAutoDowngrade(context: Context, enabled: Boolean) {
         val app = context.applicationContext
+        if (enabled) {
+            // 开启 = 「现在就要它跑」：必须同时撤销运行时的停止意图。
+            // 只改配置钥匙不清 userStopped 的话，Effective.monitor().active 恒为 false，
+            // 磁贴一直显示 INACTIVE、循环每轮开头也会立刻 break —— 开关开了却不跑。
+            // 只在开启方向清：关闭方向顺手清会把「用户停过」这条意图覆盖掉。
+            MonitorSettings.setUserStopped(app, false)
+        }
         if (enabled && !ServicesGate.enabled(app)) {
             // 总开关关着：用户的意图要落盘，但服务不能起（否则总开关就没意义了）。
             // 等用户在设置里打开总开关时，[setServicesEnabled] 会按这个配置把服务拉起来，

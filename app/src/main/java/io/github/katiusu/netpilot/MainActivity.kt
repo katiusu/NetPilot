@@ -18,7 +18,16 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
-import io.github.katiusu.netpilot.core.PredictiveBack
+import io.github.katiusu.netpilot.ui.nav.AppNav
+import io.github.katiusu.netpilot.ui.nav.AppRoute
+import io.github.katiusu.netpilot.ui.nav.LocalAppNav
+import io.github.katiusu.netpilot.ui.screen.about.AboutScreen
+import io.github.katiusu.netpilot.ui.screen.datacard.DataCardScreen
+import io.github.katiusu.netpilot.ui.screen.features.FeatureSubPageScreen
+import io.github.katiusu.netpilot.ui.screen.quick.QuickActionsScreen
+import top.yukonga.miuix.kmp.nav.core.NavController
+import top.yukonga.miuix.kmp.nav.core.NavDisplay
+import top.yukonga.miuix.kmp.nav.core.navBackStackOf
 import io.github.katiusu.netpilot.ui.component.search.AppSearchOverlay
 import io.github.katiusu.netpilot.ui.component.search.AppSearchResults
 import io.github.katiusu.netpilot.ui.component.search.AppSearchState
@@ -29,7 +38,7 @@ import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.glass.GlassNavigationRail
 import top.yukonga.miuix.kmp.glass.GlassNavigationRailDefaults
 import top.yukonga.miuix.kmp.glass.rememberGlassNavigationRailState
-import top.yukonga.miuix.kmp.icon.glass.Search
+import top.yukonga.miuix.kmp.icon.symbol.Search
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -89,11 +98,12 @@ import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Home
-import top.yukonga.miuix.kmp.icon.extended.ListView
-import top.yukonga.miuix.kmp.icon.extended.RecordingTape
-import top.yukonga.miuix.kmp.icon.extended.Settings
-import top.yukonga.miuix.kmp.icon.extended.Stopwatch
+import top.yukonga.miuix.kmp.icon.symbol.HomeButton
+import top.yukonga.miuix.kmp.icon.symbol.ListView
+import top.yukonga.miuix.kmp.icon.symbol.RecordingTape
+import top.yukonga.miuix.kmp.icon.symbol.Settings
+import top.yukonga.miuix.kmp.icon.symbol.Stopwatch
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.springAnimateToPage
@@ -109,9 +119,6 @@ class MainActivity : ComponentActivity() {
         const val PAGE_MONITOR = 2
         const val PAGE_LOG = 3
         const val PAGE_SETTINGS = 4
-
-        /** onSaveInstanceState 里保存预测性返回开关用的键。 */
-        private const val STATE_PREDICTIVE_BACK = "np_predictive_back"
     }
 
     /**
@@ -131,14 +138,6 @@ class MainActivity : ComponentActivity() {
      * 与「一次状态变化」解耦。
      */
     private var requestedPageTicket by mutableIntStateOf(0)
-
-    /**
-     * 预测性返回开关的当前值（Activity 级）。
-     *
-     * 为什么不只放在 setContent 里：onSaveInstanceState 要把它写进 Bundle ——
-     * 组合内部的状态在进程被回收后就没了，恢复时必须从 Bundle 或偏好里读回来。
-     */
-    private var predictiveBackEnabled by mutableStateOf(true)
 
     /**
      * 应用是否处于前台（onResume 之后、onPause 之前）。
@@ -188,12 +187,6 @@ class MainActivity : ComponentActivity() {
         requestedPageTicket++
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        // 组合内部的开关值在进程被回收后不可恢复，交给系统 Bundle 带过去。
-        outState.putBoolean(STATE_PREDICTIVE_BACK, predictiveBackEnabled)
-        super.onSaveInstanceState(outState)
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -205,12 +198,6 @@ class MainActivity : ComponentActivity() {
         // 覆盖 XML 主题的窗口背景，兼容「系统浅色但应用内手动强制深色」的情况，避免启动白屏闪烁。
         applyWindowBackground(savedSettings.themeMode)
 
-        // 预测性返回：优先用 Bundle 里的值（进程被回收后重建），否则用偏好。
-        // 真正的应用级设置已经在 Application.onCreate 里做完了（PredictiveBack.install）：
-        // 系统在建 ActivityRecord 时读的是 ApplicationInfo 的标志，Activity 里再设没用。
-        predictiveBackEnabled = savedInstanceState?.getBoolean(STATE_PREDICTIVE_BACK, savedSettings.predictiveBack)
-            ?: savedSettings.predictiveBack
-
         setContent {
             var themeMode by remember {
                 mutableStateOf(
@@ -220,7 +207,6 @@ class MainActivity : ComponentActivity() {
             }
             var bottomBarStyle by remember { mutableStateOf(savedSettings.bottomBarStyle) }
             var railStyle by remember { mutableStateOf(savedSettings.railStyle) }
-            var predictiveBack by remember { mutableStateOf(predictiveBackEnabled) }
             var isBlurEnabled by remember { mutableStateOf(savedSettings.isBlurEnabled) }
 
             // 运行时权限：不申请的话 TelephonyManager.signalStrength 返回 null、
@@ -309,7 +295,6 @@ class MainActivity : ComponentActivity() {
                         themeMode = themeMode.name,
                         bottomBarStyle = bottomBarStyle,
                         railStyle = railStyle,
-                        predictiveBack = predictiveBack,
                         isBlurEnabled = isBlurEnabled,
                         language = LocaleHelper.getSavedLanguage(this@MainActivity).code,
                     )
@@ -320,47 +305,89 @@ class MainActivity : ComponentActivity() {
             // 否则会被底栏/侧栏盖住。页面用 TopLayer { } 把内容抬到这里。
             val topLayerState = remember { TopLayerState() }
 
+            // 应用内导航栈：Home 是栈底，子页按需 push。
+            // 用 navBackStackOf 而不是 rememberNavController：后者要求 route 可序列化
+            // （需要 kotlinx.serialization 插件），而这里是纯内存栈，不跨进程保存；
+            // 预测性返回的过渡动画由 NavDisplay 自己实现，与栈的来源无关。
+            val navBackStack = remember { navBackStackOf(AppRoute.Home) }
+            val navController = remember(navBackStack) { NavController(navBackStack) }
+            val appNav = remember(navController) { AppNav(navController) }
+
             AppTheme(themeMode = themeMode) {
                 // 与模板一致：全应用只在这里放一个「只负责弹层」的外层 Scaffold
                 // （无顶栏/底栏、不消费 insets），它同时包住 pager、悬浮底栏与宽屏侧栏，
                 // 因此它的 popupHost 在绘制顺序上位于这些导航 chrome 之上。
                 // 弹层统一用 renderInRootScaffold = true 注册到这里，就天然「永远盖在
                 // 底栏/侧栏上面」，既不会被底栏遮挡，也不需要额外的避让垫高。
-                CompositionLocalProvider(LocalTopLayer provides topLayerState) {
+                //
+                // 导航栈放在 Scaffold 里面：NavDisplay 是整页容器，放在外面会连同外层
+                // Scaffold 一起参与过渡（弹层宿主也跟着被推走）。
+                CompositionLocalProvider(
+                    LocalTopLayer provides topLayerState,
+                    LocalAppNav provides appNav,
+                ) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         Scaffold(
                             modifier = Modifier.fillMaxSize(),
                             containerColor = Color.Transparent,
                             contentWindowInsets = WindowInsets(0),
                         ) {
-                            MainScreen(
-                                // 前台状态只能由 Activity 传进来：MainScreen 是文件里的顶层函数，
-                                // 看不到 MainActivity 的实例成员，读不到 isForeground。
-                                isForeground = isForeground,
-                                themeMode = themeMode,
-                                bottomBarStyle = bottomBarStyle,
-                                railStyle = railStyle,
-                                predictiveBack = predictiveBack,
-                                isBlurEnabled = isBlurEnabled,
-                                requestedPage = requestedPage,
-                                requestedPageTicket = requestedPageTicket,
-                                onThemeModeChange = { themeMode = it; persistState() },
-                                onBottomBarStyleChange = { bottomBarStyle = it; persistState() },
-                                onRailStyleChange = { railStyle = it; persistState() },
-                                onPredictiveBackChange = {
-                                    predictiveBack = it
-                                    predictiveBackEnabled = it
-                                    persistState()
-                                    // 照 HyperLyric 的做法：改完立刻重设应用级标志并重建界面，
-                                    // 否则新值要等下次冷启动才生效，用户会以为开关没反应。
-                                    // 重建前把当前页写回 intent（本开关只存在于设置页），重建后
-                                    // onCreate 的 applyRequestedPage 会把界面带回设置页，而不是弹回首页。
-                                    PredictiveBack.install(application, it)
-                                    this@MainActivity.intent.putExtra(EXTRA_PAGE, PAGE_SETTINGS)
-                                    this@MainActivity.recreate()
-                                },
-                                onBlurEnabledChange = { isBlurEnabled = it; persistState() },
-                            )
+                            NavDisplay(
+                                backStack = navBackStack,
+                                modifier = Modifier.fillMaxSize(),
+                                // 栈底（只剩 Home）再返回就是退出应用：交给系统走真正的预测性返回。
+                                onBack = { if (!navController.pop()) finish() },
+                            ) {
+                                entry<AppRoute.Home> {
+                                    MainScreen(
+                                        // 前台状态只能由 Activity 传进来：MainScreen 是文件里的顶层函数，
+                                        // 看不到 MainActivity 的实例成员，读不到 isForeground。
+                                        isForeground = isForeground,
+                                        themeMode = themeMode,
+                                        bottomBarStyle = bottomBarStyle,
+                                        railStyle = railStyle,
+                                        isBlurEnabled = isBlurEnabled,
+                                        requestedPage = requestedPage,
+                                        requestedPageTicket = requestedPageTicket,
+                                        onThemeModeChange = { themeMode = it; persistState() },
+                                        onBottomBarStyleChange = { bottomBarStyle = it; persistState() },
+                                        onRailStyleChange = { railStyle = it; persistState() },
+                                        onBlurEnabledChange = { isBlurEnabled = it; persistState() },
+                                    )
+                                }
+                                // 子页与它们的独立 Activity 渲染同一棵组合树：Activity 只是外部
+                                // 入口（磁贴 / 快捷方式 / Tasker 会直接拉起它们）。
+                                entry<AppRoute.DataCard> {
+                                    DataCardScreen(
+                                        onBack = { appNav.back() },
+                                        isBlurEnabled = isBlurEnabled,
+                                    )
+                                }
+                                entry<AppRoute.QuickActions> {
+                                    QuickActionsScreen(
+                                        onBack = { appNav.back() },
+                                        isBlurEnabled = isBlurEnabled,
+                                    )
+                                }
+                                entry<AppRoute.About> {
+                                    AboutScreen(
+                                        onBack = { appNav.back() },
+                                        isBlurEnabled = isBlurEnabled,
+                                    )
+                                }
+                                entry<AppRoute.License> {
+                                    LicenseScreen(
+                                        onBack = { appNav.back() },
+                                        isBlurEnabled = isBlurEnabled,
+                                    )
+                                }
+                                entry<AppRoute.FeatureSub> {
+                                    FeatureSubPageScreen(
+                                        onBack = { appNav.back() },
+                                        isBlurEnabled = isBlurEnabled,
+                                    )
+                                }
+                            }
                         }
                         // 必须排在 Scaffold（含 pager/底栏/侧栏）之后：glass 弹层按窗口坐标绘制，
                         // 放在前面就会被这些 chrome 盖住。
@@ -443,7 +470,6 @@ private fun MainScreen(
     themeMode: ColorSchemeMode,
     bottomBarStyle: BottomBarStyle,
     railStyle: RailStyle,
-    predictiveBack: Boolean,
     isBlurEnabled: Boolean,
     /** 外部请求跳转到的页（-1 = 不指定），见 MainActivity.EXTRA_PAGE。 */
     requestedPage: Int = -1,
@@ -452,7 +478,6 @@ private fun MainScreen(
     onThemeModeChange: (ColorSchemeMode) -> Unit,
     onBottomBarStyleChange: (BottomBarStyle) -> Unit,
     onRailStyleChange: (RailStyle) -> Unit,
-    onPredictiveBackChange: (Boolean) -> Unit,
     onBlurEnabledChange: (Boolean) -> Unit,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -472,11 +497,11 @@ private fun MainScreen(
         stringResource(R.string.tab_settings)
     )
     val icons = listOf(
-        MiuixIcons.Home,
-        MiuixIcons.ListView,
-        MiuixIcons.Stopwatch,
-        MiuixIcons.RecordingTape,
-        MiuixIcons.Settings
+        MiuixIcons.Symbol.HomeButton.toImageVector(),
+        MiuixIcons.Symbol.ListView.toImageVector(),
+        MiuixIcons.Symbol.Stopwatch.toImageVector(),
+        MiuixIcons.Symbol.RecordingTape.toImageVector(),
+        MiuixIcons.Symbol.Settings.toImageVector()
     )
 
     LaunchedEffect(pagerState.currentPage) {
@@ -575,8 +600,6 @@ private fun MainScreen(
                         onBottomBarStyleChange = onBottomBarStyleChange,
                         railStyle = railStyle,
                         onRailStyleChange = onRailStyleChange,
-                        predictiveBack = predictiveBack,
-                        onPredictiveBackChange = onPredictiveBackChange,
                         isBlurEnabled = isBlurEnabled,
                         onBlurEnabledChange = onBlurEnabledChange,
                         extraBottomPadding = navBarHeight,
@@ -723,7 +746,7 @@ private fun BottomNavigationBar(
                                 material = GlassNavigationBarDefaults.material(),
                             ) {
                                 Icon(
-                                    imageVector = MiuixIcons.Glass.Search,
+                                    imageVector = MiuixIcons.Symbol.Search.toImageVector(),
                                     contentDescription = stringResource(R.string.search_hint),
                                     modifier = Modifier.size(28.dp),
                                     tint = MiuixTheme.colorScheme.onSurface,

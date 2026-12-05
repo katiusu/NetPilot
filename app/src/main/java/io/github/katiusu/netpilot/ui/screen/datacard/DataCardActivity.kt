@@ -35,6 +35,7 @@ import io.github.katiusu.netpilot.core.datacard.SimPolicy
 import io.github.katiusu.netpilot.core.datacard.SimPolicyMode
 import io.github.katiusu.netpilot.core.datacard.SimSlotInfo
 import io.github.katiusu.netpilot.ui.screen.subpage.BaseSubPageActivity
+import io.github.katiusu.netpilot.ui.screen.subpage.SubPageScaffoldContainer
 import io.github.katiusu.netpilot.ui.util.LocalSubPageScrollBehavior
 import io.github.katiusu.netpilot.ui.util.pageScrollModifiers
 import java.util.UUID
@@ -60,12 +61,29 @@ class DataCardActivity : BaseSubPageActivity() {
         isBlurEnabled: Boolean,
         contentPadding: PaddingValues,
     ) {
-        DataCardScreen(contentPadding)
+        DataCardContent(contentPadding)
+    }
+}
+
+/**
+ * 数据卡页本体：独立 Activity 与 NavDisplay 的 entry 都渲染它，避免两套实现。
+ */
+@Composable
+fun DataCardScreen(
+    onBack: () -> Unit,
+    isBlurEnabled: Boolean = true,
+) {
+    SubPageScaffoldContainer(
+        titleRes = R.string.np_dc_title,
+        isBlurEnabled = isBlurEnabled,
+        onBack = onBack,
+    ) { padding ->
+        DataCardContent(padding)
     }
 }
 
 @Composable
-private fun DataCardScreen(contentPadding: PaddingValues) {
+private fun DataCardContent(contentPadding: PaddingValues) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val scrollBehavior = LocalSubPageScrollBehavior.current

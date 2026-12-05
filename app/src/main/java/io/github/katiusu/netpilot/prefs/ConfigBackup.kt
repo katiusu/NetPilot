@@ -5,7 +5,8 @@ import io.github.katiusu.netpilot.AppSettings
 import io.github.katiusu.netpilot.core.datacard.DataCardRule
 import io.github.katiusu.netpilot.core.datacard.DataCardStore
 import io.github.katiusu.netpilot.core.datacard.SimPolicy
-import io.github.katiusu.netpilot.core.datacard.SimPolicyMode
+import io.github.katiusu.netpilot.core.datacard.SimReader
+import io.github.katiusu.netpilot.core.datacard.SimSlotInfo
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -62,12 +63,20 @@ object ConfigBackup {
         if (homeSubId >= 0) dataCard.put("home_sub_id", homeSubId)
         dataCard.put("rules_enabled", DataCardStore.rulesEnabled(context))
 
+        // 备份也要记下 ICCID：subId 在换卡 / 重插 / 部分机型重启后会变，
+        // 只按 subId 恢复等于把策略套到别的卡上、或整条丢掉。ICCID 跟着 SIM 走，
+        // 读不到（无权限 / eSIM 未就绪）就留空，导入端会回退 subId，旧行为不变。
+        val iccidBySubId = SimReader.sims(context)
+            .filter { it.iccid.isNotEmpty() }
+            .associate { it.subId to it.iccid }
+
         val policies = JSONArray()
         DataCardStore.policies(context).values.forEach { p ->
             policies.put(
                 JSONObject().apply {
                     put("subId", p.subId)
                     put("slotIndex", p.slotIndex)
+                    iccidBySubId[p.subId]?.let { put("iccid", it) }
                     put("mode", p.mode.name)
                     put("enabled", p.enabled)
                     put("dataAllowed", p.dataAllowed)
@@ -159,19 +168,26 @@ object ConfigBackup {
         }
 
         section.optJSONArray("policies")?.let { arr ->
+            // 先取当前卡列表：ICCID 对得上的条目要落到**现在这张卡**的 subId / 槽位上，
+            // 因为备份里的 subId 是导出那台机器的编号，换卡后已经不可信。
+            val sims: List<SimSlotInfo> = SimReader.sims(context)
             val list = ArrayList<SimPolicy>(arr.length())
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
-                list += SimPolicy(
+                val entry = BackupPolicyEntry(
                     subId = o.optInt("subId", -1),
                     slotIndex = o.optInt("slotIndex", 0),
-                    mode = parsePolicyMode(o.optString("mode", "")),
+                    iccid = o.optString("iccid", ""),
+                    mode = o.optString("mode", ""),
                     enabled = o.optBoolean("enabled", true),
                     dataAllowed = o.optBoolean("dataAllowed", true),
                     downgradeModeValue = o.optInt("downgradeModeValue", 9),
                     customNetworkQuality = o.optBoolean("customNetworkQuality", true),
                     customWifiDowngrade = o.optBoolean("customWifiDowngrade", false),
                 )
+                // 映射逻辑挪进纯函数（BackupPolicyMap）：旧备份没有 iccid 时回退 subId，
+                // 导入结果与 2.0.3 完全一致；映射本身有 JVM 单测覆盖。
+                list += BackupPolicyMap.toSimPolicy(entry, sims)
             }
             // 空数组 = 清空，与下面 rules 的处理保持一致：用户导出后删掉全部策略再导入，
             // 意图就是「不要任何策略」；跳过空表会把旧策略留在机器上，与备份内容正好相反。
@@ -197,20 +213,6 @@ object ConfigBackup {
             }
             DataCardStore.saveRules(context, list)
         }
-    }
-
-    /**
-     * 解析卡策略模式，并兼容旧备份里的历史枚举名。
-     *
-     * `AUTO_DOWNGRADE` 是本项目早期的「假 5G 自动降级」，现已改名为
-     * [SimPolicyMode.NETWORK_QUALITY]；`FIXED_MODE`（固定制式）这个功能已经整体
-     * 删除，老备份里锁了制式的卡退回「跟随系统」，而不是让整份配置导入失败。
-     */
-    private fun parsePolicyMode(raw: String): SimPolicyMode = when (raw) {
-        "AUTO_DOWNGRADE" -> SimPolicyMode.NETWORK_QUALITY
-        "FIXED_MODE" -> SimPolicyMode.FOLLOW_SYSTEM
-        else -> runCatching { SimPolicyMode.valueOf(raw) }
-            .getOrDefault(SimPolicyMode.NETWORK_QUALITY)
     }
 
     private fun toJsonValue(value: Any?): Any = when (value) {

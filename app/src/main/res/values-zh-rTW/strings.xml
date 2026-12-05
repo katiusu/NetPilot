@@ -52,8 +52,6 @@
     <string name="rail_style_none">關閉</string>
     <string name="rail_style_top">頂部面板</string>
     <string name="rail_style_left">左側面板</string>
-    <string name="predictive_back">預測性返回</string>
-    <string name="predictive_back_summary">啟用返回手勢的預測動畫</string>
     <string name="language_zh_tw">繁體中文</string>
     <string name="current_changelog_open">檢視當前更新日誌</string>
     <string name="blur_enabled">背景模糊</string>

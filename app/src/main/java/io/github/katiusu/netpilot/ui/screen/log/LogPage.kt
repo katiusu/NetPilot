@@ -80,8 +80,8 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.More
-import top.yukonga.miuix.kmp.icon.glass.More
+import top.yukonga.miuix.kmp.icon.symbol.More
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
 
@@ -336,7 +336,7 @@ fun LogPageView(
                                 ),
                             ) {
                                 Icon(
-                                    imageVector = MiuixIcons.Glass.More,
+                                    imageVector = MiuixIcons.Symbol.More.toImageVector(),
                                     contentDescription = stringResource(R.string.log_action_more),
                                     modifier = Modifier
                                         .size(28.dp)
@@ -349,7 +349,7 @@ fun LogPageView(
                                 collapseOnSelection = true,
                             ) {
                                 Icon(
-                                    imageVector = MiuixIcons.More,
+                                    imageVector = MiuixIcons.Symbol.More.toImageVector(),
                                     contentDescription = stringResource(R.string.log_action_more),
                                 )
                             }
@@ -497,7 +497,7 @@ fun LogPageView(
                             anchor = moreAnchor,
                             anchorContent = {
                                 Icon(
-                                    imageVector = MiuixIcons.Glass.More,
+                                    imageVector = MiuixIcons.Symbol.More.toImageVector(),
                                     contentDescription = null,
                                     modifier = Modifier.size(28.dp),
                                 )

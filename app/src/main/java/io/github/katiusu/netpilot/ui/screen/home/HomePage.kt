@@ -1,6 +1,5 @@
 package io.github.katiusu.netpilot.ui.screen.home
 
-import android.content.Intent
 import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,6 +50,10 @@ import io.github.katiusu.netpilot.ui.icons.ErrorOutlineIcon
 import io.github.katiusu.netpilot.ui.icons.RemoveCircleOutlineIcon
 import io.github.katiusu.netpilot.ui.screen.datacard.DataCardActivity
 import io.github.katiusu.netpilot.ui.screen.quick.QuickActionsActivity
+import io.github.katiusu.netpilot.ui.nav.AppNav
+import io.github.katiusu.netpilot.ui.nav.AppRoute
+import io.github.katiusu.netpilot.ui.nav.LocalAppNav
+import io.github.katiusu.netpilot.ui.nav.openRoute
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
@@ -58,7 +61,8 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
@@ -73,6 +77,8 @@ fun HomePageView(
     onNavigate: (Int) -> Unit = {},
 ) {
     val context = LocalContext.current
+    // 应用内导航栈；从独立 Activity 组合时拿不到，回退到 startActivity（见 openRoute）。
+    val nav = LocalAppNav.current
     val snapshot by MonitorEngine.snapshot.collectAsState()
     val running by MonitorEngine.running.collectAsState()
     val channelLabel by MonitorEngine.channelLabel.collectAsState()
@@ -108,7 +114,7 @@ fun HomePageView(
         topBarActions = {
             IconButton(onClick = { localRefresh++ }) {
                 Icon(
-                    imageVector = MiuixIcons.Refresh,
+                    imageVector = MiuixIcons.Symbol.Refresh.toImageVector(),
                     contentDescription = stringResource(R.string.np_home_refresh),
                     tint = MiuixTheme.colorScheme.onSurface,
                 )
@@ -168,7 +174,7 @@ fun HomePageView(
                         CountCard(
                             title = stringResource(R.string.np_home_mode),
                             count = modeText,
-                            onClick = { openQuick(context) },
+                            onClick = { openQuick(context, nav) },
                             modifier = Modifier.weight(1f).fillMaxHeight(),
                         )
                         CountCard(
@@ -204,7 +210,7 @@ fun HomePageView(
                             CountCard(
                                 title = stringResource(R.string.np_home_mode),
                                 count = modeText,
-                                onClick = { openQuick(context) },
+                                onClick = { openQuick(context, nav) },
                                 modifier = Modifier.fillMaxWidth().weight(1f),
                             )
                             Spacer(Modifier.height(12.dp))
@@ -230,7 +236,7 @@ fun HomePageView(
                     AppArrowPreference(
                         title = stringResource(R.string.np_home_action_quick),
                         summary = stringResource(R.string.np_quick_section_channel),
-                        onClick = { openQuick(context) },
+                        onClick = { openQuick(context, nav) },
                     )
                 }
             }
@@ -262,12 +268,12 @@ fun HomePageView(
                 AppArrowPreference(
                     title = stringResource(R.string.np_home_action_quick),
                     summary = stringResource(R.string.np_home_action_quick_summary),
-                    onClick = { openQuick(context) },
+                    onClick = { openQuick(context, nav) },
                 )
                 AppArrowPreference(
                     title = stringResource(R.string.np_home_open_datacard),
                     summary = stringResource(R.string.np_home_action_datacard_summary),
-                    onClick = { context.startActivity(Intent(context, DataCardActivity::class.java)) },
+                    onClick = { openRoute(context, nav, AppRoute.DataCard, DataCardActivity::class.java) },
                 )
                 AppArrowPreference(
                     title = stringResource(R.string.np_home_action_log),
@@ -406,8 +412,8 @@ private fun CountCard(
     }
 }
 
-private fun openQuick(context: android.content.Context) {
-    context.startActivity(Intent(context, QuickActionsActivity::class.java))
+private fun openQuick(context: android.content.Context, nav: AppNav?) {
+    openRoute(context, nav, AppRoute.QuickActions, QuickActionsActivity::class.java)
 }
 
 private const val GITHUB_REPO_URL = "https://github.com/katiusu/NetPilot"

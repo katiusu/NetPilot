@@ -12,6 +12,7 @@ import io.github.katiusu.netpilot.ui.component.pref.HookSection
 import io.github.katiusu.netpilot.ui.component.pref.HookSectionCard
 import io.github.katiusu.netpilot.ui.component.pref.HookSubPage
 import io.github.katiusu.netpilot.ui.screen.subpage.BaseSubPageActivity
+import io.github.katiusu.netpilot.ui.screen.subpage.SubPageScaffoldContainer
 import io.github.katiusu.netpilot.ui.util.LocalSubPageScrollBehavior
 import io.github.katiusu.netpilot.ui.util.pageScrollModifiers
 
@@ -24,36 +25,58 @@ class FeatureSubPageActivity : BaseSubPageActivity() {
         isBlurEnabled: Boolean,
         contentPadding: PaddingValues,
     ) {
-        val scrollBehavior = LocalSubPageScrollBehavior.current
-        val specs = remember { featureSpecs() }
-        val section = remember(specs) {
-            HookSection(
-                titleRes = R.string.example_arrow_sub_title,
-                specs = listOf(specs.first { it.key == "example_sub_text" }),
-            )
-        }
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .then(
-                    if (scrollBehavior != null) {
-                        Modifier.pageScrollModifiers(
-                            showTopAppBar = true,
-                            topAppBarScrollBehavior = scrollBehavior,
-                        )
-                    } else {
-                        Modifier
-                    }
-                ),
-            contentPadding = contentPadding,
-        ) {
-            item {
-                HookSectionCard(section) {
-                    section.specs.forEach { spec ->
-                        HookOptionView(spec = spec)
-                    }
+        FeatureSubPageContent(contentPadding)
+    }
+}
+
+/**
+ * 功能子页本体：独立 Activity 与 NavDisplay 的 entry 都渲染它，避免两套实现。
+ */
+@Composable
+fun FeatureSubPageScreen(
+    onBack: () -> Unit,
+    isBlurEnabled: Boolean = true,
+) {
+    SubPageScaffoldContainer(
+        titleRes = R.string.example_arrow_sub_title,
+        isBlurEnabled = isBlurEnabled,
+        onBack = onBack,
+    ) { padding ->
+        FeatureSubPageContent(padding)
+    }
+}
+@Composable
+private fun FeatureSubPageContent(contentPadding: PaddingValues) {
+    val scrollBehavior = LocalSubPageScrollBehavior.current
+    val specs = remember { featureSpecs() }
+    val section = remember(specs) {
+        HookSection(
+            titleRes = R.string.example_arrow_sub_title,
+            specs = listOf(specs.first { it.key == "example_sub_text" }),
+        )
+    }
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .then(
+                if (scrollBehavior != null) {
+                    Modifier.pageScrollModifiers(
+                        showTopAppBar = true,
+                        topAppBarScrollBehavior = scrollBehavior,
+                    )
+                } else {
+                    Modifier
+                }
+            ),
+        contentPadding = contentPadding,
+    ) {
+        item {
+            HookSectionCard(section) {
+                section.specs.forEach { spec ->
+                    HookOptionView(spec = spec)
                 }
             }
         }
     }
 }
+

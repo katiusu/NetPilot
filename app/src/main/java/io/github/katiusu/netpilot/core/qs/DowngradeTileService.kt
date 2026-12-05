@@ -8,6 +8,7 @@ import io.github.katiusu.netpilot.R
 import io.github.katiusu.netpilot.core.NetPilot
 import io.github.katiusu.netpilot.core.monitor.MonitorEngine
 import io.github.katiusu.netpilot.core.monitor.MonitorPhase
+import io.github.katiusu.netpilot.core.state.Effective
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -18,10 +19,10 @@ import kotlinx.coroutines.withContext
 /**
  * 「网络质量自动降级」快捷设置磁贴。
  *
- * 三态语义：
+ * 三态语义（以 [Effective.MonitorState.active] 为准，而不是「配置键是不是 true」）：
  * - 没有可用特权通道 → `STATE_UNAVAILABLE`：开了也写不进网络制式，显示成可用就是骗人。
- * - 通道可用但开关关闭 → `STATE_INACTIVE`。
- * - 通道可用且开关打开 → `STATE_ACTIVE`，副标题显示状态机当前阶段。
+ * - 通道可用但没在跑（开关关闭 / 用户按过停止 / 循环没起来）→ `STATE_INACTIVE`。
+ * - 通道可用且真的在跑 → `STATE_ACTIVE`，副标题显示状态机当前阶段。
  *
  * 副标题单独走 `NetPilot.statusText()` 会太长（磁贴一行放不下），所以这里只放
  * 状态机阶段；完整状态（RSRP/Ping）留给监控页和通知。
@@ -72,19 +73,23 @@ class DowngradeTileService : TileService() {
     /** 磁贴状态与副标题都在这里决定，`onStartListening` / 点击后都走同一条路径。 */
     private fun render() {
         val tile = qsTile ?: return
-        val enabled = NetPilot.autoDowngradeEnabled()
+        // 三件事分开看：配置开着 ≠ 用户没按停止 ≠ 循环在转。旧实现只读配置键，
+        // 于是「用户按了停止」后磁贴仍然亮着 ACTIVE —— 显示的是一份已经不存在的状态。
+        val monitor = Effective.monitor(this)
         val usableChannel = hasPrivilegedChannel()
 
         tile.icon = Icon.createWithResource(this, R.drawable.ic_np_notification)
         tile.label = getString(R.string.qs_downgrade_label)
         tile.state = when {
             !usableChannel -> Tile.STATE_UNAVAILABLE
-            enabled -> Tile.STATE_ACTIVE
+            monitor.active -> Tile.STATE_ACTIVE
             else -> Tile.STATE_INACTIVE
         }
         tile.subtitle = when {
             !usableChannel -> getString(R.string.qs_downgrade_no_channel)
-            !enabled -> getString(R.string.qs_downgrade_off)
+            // 没在跑就沿用「关闭」这句文案（不新增字符串）：配置关、用户停止、
+            // 循环没起来对用户都是同一件事 —— 现在不降级。
+            !monitor.active -> getString(R.string.qs_downgrade_off)
             else -> getString(
                 phaseRes(
                     MonitorEngine.downgrade.value.phase(

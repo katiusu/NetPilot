@@ -61,11 +61,28 @@ object InactiveSimLte {
             MonitorSettings.KEY_SUBSIM_MANUAL_SUB_ID,
             MonitorSettings.DEFAULT_SUBSIM_MANUAL_SUB_ID,
         )
-        // 上网卡编号：自动检测时问系统，否则用用户指定的卡号。
-        val primarySubId = if (autoDetect) SimReader.defaultDataSubId() else manualSubId
-        if (primarySubId <= 0) {
+        // 上网卡编号：自动检测时问系统，否则用用户指定的卡号。两种来源都可能失效
+        // （换卡后 subId 会变），所以统一交给 [PrimarySim] 做「这张卡现在真的还在吗」的判定。
+        // 以前只判 primarySubId <= 0：失效的正数 subId 会穿过检查，下面循环里
+        // `if (sim.subId == primarySubId) continue` 一张都命中不了，结果把两张卡都锁成仅 4G
+        // —— 连真正的上网卡也一起锁掉。这就是 2.0.4 Phase 2 要修的主卡一致性缺陷。
+        val configuredSubId = if (autoDetect) SimReader.defaultDataSubId() else manualSubId
+        val primarySubId = PrimarySim.resolve(sims, configuredSubId)
+        if (!autoDetect && manualSubId > 0 && primarySubId != manualSubId) {
+            // 指定的卡不在了、但还有别的可用卡：按物理槽位兜底，并把这次降级写进日志，
+            // 否则用户只会看到「怎么两张卡都锁了 4G」而看不出原因。
+            LogStore.warn(
+                TAG,
+                "指定的主卡 subId=$manualSubId 已不存在（换卡后 subId 会变化），" +
+                    "按物理槽位判定主卡为 subId=$primarySubId",
+            )
+        }
+        if (primarySubId == PrimarySim.UNKNOWN) {
             // 不知道哪张是上网卡 ⇒ 宁可不写。猜错方向会把上网卡锁到 4G，代价远大于不生效。
-            LogStore.debug(TAG, "拿不到上网卡编号（自动检测=$autoDetect，指定=$manualSubId），本轮跳过")
+            LogStore.warn(
+                TAG,
+                "判定不出主卡（自动检测=$autoDetect，指定=$manualSubId，卡数=${sims.size}），本轮不锁卡",
+            )
             return
         }
 

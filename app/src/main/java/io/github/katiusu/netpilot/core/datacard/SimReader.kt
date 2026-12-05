@@ -1,6 +1,7 @@
 package io.github.katiusu.netpilot.core.datacard
 
 import android.content.Context
+import android.telephony.SubscriptionInfo
 import android.telephony.SubscriptionManager
 import io.github.katiusu.netpilot.core.monitor.LogStore
 
@@ -29,12 +30,21 @@ object SimReader {
                 displayName = info.displayName?.toString().orEmpty(),
                 isDefaultData = info.subscriptionId == defaultData,
                 isActive = true,
+                iccid = readIccid(info),
             )
         }.sortedBy { it.slotIndex }
     }.getOrElse { t ->
         LogStore.debug(TAG, "读取 SIM 列表失败：${t.message ?: t.javaClass.simpleName}")
         emptyList()
     }
+
+    /**
+     * 读 ICCID。单独包 runCatching：部分机型 / 未授权时读它会抛 SecurityException，
+     * 不能因为一个字段读不到就把整份卡列表吞掉（列表为空会让「次卡 4G」和备份都判成没有卡）。
+     */
+    @Suppress("DEPRECATION")
+    private fun readIccid(info: SubscriptionInfo): String =
+        runCatching { info.iccId.orEmpty() }.getOrDefault("")
 
     fun defaultDataSubId(): Int = runCatching {
         SubscriptionManager.getDefaultDataSubscriptionId()

@@ -8,6 +8,13 @@ data class SimSlotInfo(
     val displayName: String,
     val isDefaultData: Boolean,
     val isActive: Boolean,
+    /**
+     * 卡的 ICCID（集成电路卡识别码）。
+     *
+     * 备份按它匹配卡：subId 会在换卡 / 重插 / 部分机型重启后变化，ICCID 跟着 SIM 走。
+     * 读不到（无权限、eSIM 未就绪）时是空串，备份侧会回退 subId —— 不能把它当必填。
+     */
+    val iccid: String = "",
 ) {
     val title: String
         get() = when {

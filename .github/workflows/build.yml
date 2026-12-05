@@ -35,7 +35,8 @@ jobs:
           "$SDKMGR" "platforms;android-37.2" "build-tools;36.0.0" "build-tools;37.0.0" "platform-tools"
           ls "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
 
-      - name: Gradle build
+      # 签名材料先就位：release 变体的单元测试与 assemble 共用同一份配置。
+      - name: Prepare signing
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -47,7 +48,17 @@ jobs:
             printf 'storeFile=release.keystore\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > keystore.properties
           fi
           chmod +x gradlew
-          ./gradlew :app:assembleRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g"
+
+      # 状态一致性守卫：拦住「开关显示 / 配置 / 执行」三处各读一份的旁路。
+      - name: State guard
+        run: bash tools/guard_state.sh
+
+      # 契约测试（Effective 的纯函数矩阵）。CI 是唯一编译环境，所以测试必须在这里跑。
+      - name: Unit tests
+        run: ./gradlew :app:testReleaseUnitTest --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g"
+
+      - name: Gradle build
+        run: ./gradlew :app:assembleRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g"
 
       - name: Verify APK
         run: |

@@ -158,7 +158,11 @@ object DataCardEngine {
         // 已按 priority 降序排好，同优先级保持稳定顺序 —— 求值顺序即优先级顺序。
         val rules = DataCardStore.rules(context)
         val rulesById = rules.associateBy { it.id }
-        val current = SimReader.defaultDataSubId()
+        // 「当前上网卡」统一用 PrimarySim 判定：换卡 / 重插后系统默认数据卡编号可能是旧值，
+        // 以前直接拿它和规则里的 subId 比较，会认为「已经切好了」或「要切到一张不存在的卡」，
+        // 规则实际不生效；resolved 为 -1 时下面 targetSubId != current 仍成立（不会误判为已切好）。
+        val sims = SimReader.sims(context)
+        val current = PrimarySim.resolve(sims, SimReader.defaultDataSubId())
 
         // 不在 Wi-Fi 上：只看上一轮命中的规则要不要回切。回切目标是全局的 homeSubId，
         // 与规则本身无关，所以这里不能因为规则库为空就跳过。
@@ -233,6 +237,14 @@ object DataCardEngine {
         if (rule == null || !rule.revertOnLeave) return null
         val home = DataCardStore.homeSubId(context)
         if (home < 0 || home == current) return null
+        // home 也可能是换卡前的旧 subId：不在当前卡列表里就说明回切目标已经不存在。
+        // 此时不猜另一张卡（那等于替用户改回切目标），只记日志、放弃本次回切。
+        // sims 为空（读卡失败）时不能这么判：否则一次读卡失败会让回切永久失效。
+        val sims = SimReader.sims(context)
+        if (sims.isNotEmpty() && PrimarySim.resolve(sims, home) != home) {
+            LogStore.warn(TAG, "回切目标 subId=$home 已不在当前卡列表（换卡后 subId 会变化），放弃本次回切")
+            return null
+        }
         return if (ControlManager.setDefaultDataSubId(home)) {
             "已离开 Wi-Fi，数据卡回切到 subId $home"
         } else {

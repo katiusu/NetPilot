@@ -34,8 +34,9 @@ import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Back
-import top.yukonga.miuix.kmp.icon.glass.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -161,7 +162,11 @@ private fun BackNavigationButton(
     val tint = if (glass) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.onBackground
     val content: @Composable () -> Unit = {
         Icon(
-            imageVector = if (glass) MiuixIcons.Glass.ChevronBackward else MiuixIcons.Glass.Back,
+            imageVector = if (glass) {
+                MiuixIcons.Symbol.ChevronBackward.toImageVector()
+            } else {
+                MiuixIcons.Symbol.Back.toImageVector()
+            },
             contentDescription = stringResource(R.string.action_back),
             tint = tint,
             modifier = Modifier.size(if (glass) 28.dp else 24.dp),

@@ -5,6 +5,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import io.github.katiusu.netpilot.R
+import io.github.katiusu.netpilot.core.NetPilot
+import io.github.katiusu.netpilot.core.monitor.MonitorSettings
 import io.github.katiusu.netpilot.prefs.ConfigState
 import io.github.katiusu.netpilot.prefs.OptionSpec
 import io.github.katiusu.netpilot.bridge.HookStatusStore
@@ -30,15 +32,29 @@ fun HookSwitchCard(
 ) {
     val context = LocalContext.current
     val enabled = rememberOptionEnabled(spec)
-    val checked = ConfigState.bool(spec.key, spec.defaultBoolean)
+    // 自动降级开关（KEY_ENABLED）读的是与写入同一个真源：读 ConfigState 直存的键会让
+    // 「开关显示」脱离「起停服务 + 清 userStopped」这套副作用，重新变成两份状态。
+    // 其余键仍是普通配置项，读法不变。
+    val isAutoDowngrade = spec.key == MonitorSettings.KEY_ENABLED
+    val checked = if (isAutoDowngrade) {
+        NetPilot.autoDowngradeEnabled()
+    } else {
+        ConfigState.bool(spec.key, spec.defaultBoolean)
+    }
     SwitchPreference(
         title = stringResource(spec.titleRes),
         summary = optionSummary(spec),
         checked = checked,
-        onCheckedChange = {
-            ConfigState.set(spec.key, it)
+        onCheckedChange = { value ->
+            if (isAutoDowngrade) {
+                // 唯一入口：落配置 + 起停监控服务 + 清掉「用户停止」标记必须一起发生。
+                // 只 ConfigState.set 会让界面显示已开启，而引擎仍记着「用户停过」不跑。
+                NetPilot.setAutoDowngrade(context, value)
+            } else {
+                ConfigState.set(spec.key, value)
+            }
             HookStatusStore.removeKeys(context, listOf(spec.key))
-            if (it) {
+            if (value) {
                 ensureScopeFor(spec)
                 recordOptionApplied(context, spec)
             }

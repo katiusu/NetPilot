@@ -49,7 +49,8 @@ import top.yukonga.miuix.kmp.basic.SearchBar
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 
@@ -161,7 +162,7 @@ fun HookOptionsPage(
                         if (quickActionPackages.isNotEmpty()) {
                             IconButton(onClick = { showQuickActions = true }) {
                                 Icon(
-                                    imageVector = MiuixIcons.Refresh,
+                                    imageVector = MiuixIcons.Symbol.Refresh.toImageVector(),
                                     contentDescription = stringResource(R.string.quick_action_title),
                                     tint = MiuixTheme.colorScheme.onSurface,
                                 )

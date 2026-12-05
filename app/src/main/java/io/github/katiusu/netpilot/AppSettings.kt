@@ -52,13 +52,6 @@ data class AppSettings(
     val themeMode: String = "System",
     val bottomBarStyle: BottomBarStyle = BottomBarStyle.HyperOS,
     val railStyle: RailStyle = RailStyle.Default,
-    /**
-     * 预测性返回（Android 13+ 的返回手势预览动画）。
-     *
-     * 默认开着：它是系统默认行为，偏好只是给「某些机型上返回动画卡顿」留一个出口；
-     * 关掉后返回手势仍然工作，只是没有预览动画。
-     */
-    val predictiveBack: Boolean = true,
     val isBlurEnabled: Boolean = true,
     val checkUpdateOnLaunch: Boolean = true,
     val language: String = "",
@@ -68,7 +61,6 @@ data class AppSettings(
         json.put("themeMode", themeMode)
         json.put("bottomBarStyle", bottomBarStyle.value)
         json.put("railStyle", railStyle.value)
-        json.put("predictiveBack", predictiveBack)
         json.put("isBlurEnabled", isBlurEnabled)
         json.put("checkUpdateOnLaunch", checkUpdateOnLaunch)
         json.put("language", language)
@@ -87,7 +79,6 @@ data class AppSettings(
                     railStyle = RailStyle.fromValue(
                         obj.optInt("railStyle", RailStyle.Default.value)
                     ),
-                    predictiveBack = obj.optBoolean("predictiveBack", true),
                     isBlurEnabled = obj.optBoolean("isBlurEnabled", true),
                     checkUpdateOnLaunch = obj.optBoolean("checkUpdateOnLaunch", true),
                     language = obj.optString("language", ""),
@@ -101,7 +92,6 @@ data class AppSettings(
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_BOTTOM_BAR_STYLE = "bottom_bar_style"
         private const val KEY_RAIL_STYLE = "rail_style"
-        private const val KEY_PREDICTIVE_BACK = "predictive_back"
         private const val KEY_BLUR_ENABLED = "blur_enabled"
         private const val KEY_CHECK_UPDATE_ON_LAUNCH = "check_update_on_launch"
 
@@ -116,7 +106,6 @@ data class AppSettings(
                 railStyle = RailStyle.fromValue(
                     prefs.getInt(KEY_RAIL_STYLE, RailStyle.Default.value)
                 ),
-                predictiveBack = prefs.getBoolean(KEY_PREDICTIVE_BACK, true),
                 isBlurEnabled = prefs.getBoolean(KEY_BLUR_ENABLED, true),
                 checkUpdateOnLaunch = prefs.getBoolean(KEY_CHECK_UPDATE_ON_LAUNCH, true),
                 language = language,
@@ -128,7 +117,6 @@ data class AppSettings(
                 putString(KEY_THEME_MODE, settings.themeMode)
                 putInt(KEY_BOTTOM_BAR_STYLE, settings.bottomBarStyle.value)
                 putInt(KEY_RAIL_STYLE, settings.railStyle.value)
-                putBoolean(KEY_PREDICTIVE_BACK, settings.predictiveBack)
                 putBoolean(KEY_BLUR_ENABLED, settings.isBlurEnabled)
                 putBoolean(KEY_CHECK_UPDATE_ON_LAUNCH, settings.checkUpdateOnLaunch)
             }

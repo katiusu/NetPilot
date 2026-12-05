@@ -16,8 +16,9 @@ import io.github.katiusu.netpilot.ui.component.appTopBarSafeInsets
 import io.github.katiusu.netpilot.ui.util.pageStartInset
 import top.yukonga.miuix.kmp.glass.GlassSearchOverlay
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Close
-import top.yukonga.miuix.kmp.icon.glass.Search
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.symbol.toImageVector
 
 @Composable
 fun AppSearchOverlay(
@@ -36,8 +37,9 @@ fun AppSearchOverlay(
         label = label,
         modifier = modifier,
         blurEnabled = blurEnabled,
-        searchIcon = MiuixIcons.Glass.Search,
-        closeIcon = MiuixIcons.Glass.Close,
+        // 与 miuix GlassSearchOverlayDefaults 保持一致：搜索 20dp、关闭用 Close1。
+        searchIcon = MiuixIcons.Symbol.Search.toImageVector(defaultSize = 20.dp),
+        closeIcon = MiuixIcons.Symbol.Close1.toImageVector(),
         scrollOffset = scrollOffset,
         searchTopPadding = searchTopPadding,
         topInsets = appTopBarSafeInsets(),

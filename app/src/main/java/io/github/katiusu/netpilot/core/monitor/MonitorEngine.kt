@@ -8,6 +8,7 @@ import io.github.katiusu.netpilot.core.PowerSaveWatcher
 import io.github.katiusu.netpilot.core.keepalive.KeepAliveState
 import io.github.katiusu.netpilot.core.keepalive.ScreenStateGate
 import io.github.katiusu.netpilot.core.priv.ControlManager
+import io.github.katiusu.netpilot.core.state.Effective
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -115,6 +116,13 @@ object MonitorEngine {
             var stillStreak = 0
             var lastStillKey: String? = null
             while (isActive) {
+                // 每轮开头复查「该不该跑」：关掉开关或用户按了停止后，循环不能再采样。
+                // 只在开关处停服务是不够的 —— 服务可能因保活/自愈被重新拉起，而这里
+                // 每轮都读一次真源，是最后一道闸。日志只打一次（break 出去）。
+                if (!Effective.autoDowngradeRequested(ctx)) {
+                    LogStore.info(TAG, "自动降级已关闭或用户停止，监控循环退出")
+                    break
+                }
                 val t = MonitorSettings.thresholds()
                 // 后台循环允许在「屏幕关闭 + 未降级 + 信号非强」时跳过 HTTP 探测；
                 // 界面/Tasker 主动触发的 sampleOnce() 走 tick() 的默认值，永远真探。
@@ -172,6 +180,9 @@ object MonitorEngine {
                 }
                 delay(intervalMs)
             }
+            // 循环是被上面那条 break 结束的（停止 / 关闭）：running 必须跟着落下，
+            // 否则 Effective.monitor() 会看到「循环已停、running 还是 true」的假状态。
+            _running.value = false
         }
     }
 

@@ -65,15 +65,37 @@ object TaskerGate {
         sync(app)
     }
 
-    /** 把组件的启用状态对齐到当前配置；已经一致时不做任何写入。 */
-    fun sync(context: Context) {
+    /**
+     * 一次对齐的结果。
+     *
+     * 以前 [sync] 把 setComponentEnabledSetting 的异常 runCatching 掉，失败没有任何痕迹：
+     * 开关显示「已开启」、系统层面组件却还是禁用，Tasker 里表现为「命令没反应」，
+     * 用户和日志都查不到原因。现在失败项会被返回，调用方至少能在日志里看到。
+     */
+    data class SyncResult(val enabled: Boolean, val failed: List<String>) {
+        val ok: Boolean get() = failed.isEmpty()
+    }
+
+    /** 把组件的启用状态对齐到当前配置；已经一致时不做任何写入，失败项记日志并返回。 */
+    fun sync(context: Context): SyncResult {
         val app = context.applicationContext
         val enabled = ConfigState.bool(KEY_ENABLED, DEFAULT_ENABLED)
         val pm = app.packageManager
+        val failed = mutableListOf<String>()
         COMPONENTS.forEach { suffix ->
             runCatching {
                 apply(pm, ComponentName(app.packageName, app.packageName + suffix), enabled)
+            }.onFailure { e ->
+                failed += suffix
+                LogStore.error(
+                    TAG,
+                    "组件 $suffix 状态同步失败（目标 " + (if (enabled) "启用" else "禁用") + "）：" +
+                        (e.message ?: e.javaClass.simpleName),
+                )
             }
+        }
+        if (failed.isNotEmpty()) {
+            LogStore.warn(TAG, "本次有 " + failed.size + " 个组件未能对齐，开关状态可能与系统实际不一致")
         }
         // 接口开着才接线事件出口。为什么「关着时连订阅都不建立」，而不是只靠发送侧判断：
         // 两道门都要 —— 组件禁用只挡住「外面叫醒我们」，发送侧的门控（TaskerEventSender.broadcast）
@@ -82,6 +104,7 @@ object TaskerGate {
         // 而用户从界面上看不出原因，所以生成动作跟着 sync 一起做，而不是只挂在开关那一下。
         if (enabled) token(app)
         if (enabled) TaskerBridge.init(app)
+        return SyncResult(enabled, failed)
     }
 
     /**

@@ -27,8 +27,13 @@ import io.github.katiusu.netpilot.R
 import io.github.katiusu.netpilot.core.NetPilot
 import io.github.katiusu.netpilot.ui.component.SectionTitle
 import io.github.katiusu.netpilot.ui.component.SettingsActionWithArrow
+import io.github.katiusu.netpilot.ui.nav.AppNav
+import io.github.katiusu.netpilot.ui.nav.AppRoute
+import io.github.katiusu.netpilot.ui.nav.LocalAppNav
+import io.github.katiusu.netpilot.ui.nav.openRoute
 import io.github.katiusu.netpilot.ui.screen.datacard.DataCardActivity
 import io.github.katiusu.netpilot.ui.screen.subpage.BaseSubPageActivity
+import io.github.katiusu.netpilot.ui.screen.subpage.SubPageScaffoldContainer
 import io.github.katiusu.netpilot.ui.util.LocalSubPageScrollBehavior
 import io.github.katiusu.netpilot.ui.util.pageScrollModifiers
 import kotlinx.coroutines.launch
@@ -47,7 +52,31 @@ class QuickActionsActivity : BaseSubPageActivity() {
         isBlurEnabled: Boolean,
         contentPadding: PaddingValues,
     ) {
+        QuickActionsContent(contentPadding)
+    }
+}
+
+/**
+ * 快捷操作页本体：独立 Activity 与 NavDisplay 的 entry 都渲染它，避免两套实现。
+ */
+@Composable
+fun QuickActionsScreen(
+    onBack: () -> Unit,
+    isBlurEnabled: Boolean = true,
+) {
+    SubPageScaffoldContainer(
+        titleRes = R.string.np_quick_title,
+        isBlurEnabled = isBlurEnabled,
+        onBack = onBack,
+    ) { padding ->
+        QuickActionsContent(padding)
+    }
+}
+
+@Composable
+private fun QuickActionsContent(contentPadding: PaddingValues) {
         val context = LocalContext.current
+        val nav = LocalAppNav.current
         val scope = rememberCoroutineScope()
         val scrollBehavior = LocalSubPageScrollBehavior.current
 
@@ -197,26 +226,26 @@ class QuickActionsActivity : BaseSubPageActivity() {
                         SettingsActionWithArrow(
                             title = stringResource(R.string.np_quick_nav_monitor),
                             summary = stringResource(R.string.np_quick_nav_monitor_summary),
-                        ) { openMainPage(context, MainActivity.PAGE_MONITOR) }
+                        ) { openMainPage(context, MainActivity.PAGE_MONITOR, nav) }
                         SettingsActionWithArrow(
                             title = stringResource(R.string.np_quick_nav_log),
                             summary = stringResource(R.string.np_quick_nav_log_summary),
-                        ) { openMainPage(context, MainActivity.PAGE_LOG) }
+                        ) { openMainPage(context, MainActivity.PAGE_LOG, nav) }
                         SettingsActionWithArrow(
                             title = stringResource(R.string.np_home_open_datacard),
                             summary = stringResource(R.string.np_home_action_datacard_summary),
-                        ) { context.startActivity(Intent(context, DataCardActivity::class.java)) }
+                        ) { openRoute(context, nav, AppRoute.DataCard, DataCardActivity::class.java) }
                     }
                 }
             }
         }
-    }
+}
 
-    @Composable
-    internal fun QuickManualSection(
-        busy: Boolean,
-        onBusyChange: (Boolean) -> Unit,
-    ) {
+@Composable
+internal fun QuickManualSection(
+    busy: Boolean,
+    onBusyChange: (Boolean) -> Unit,
+) {
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
         SectionTitle(stringResource(R.string.np_quick_section_manual))
@@ -266,53 +295,55 @@ class QuickActionsActivity : BaseSubPageActivity() {
                 }
             }
         }
-    }
+}
 
-    @Composable
-    private fun PresetButton(
-        textRes: Int,
-        enabled: Boolean,
-        modifier: Modifier,
-        onClick: () -> Unit,
-    ) {
-        TextButton(
-            text = stringResource(textRes),
-            enabled = enabled,
-            onClick = onClick,
-            modifier = modifier.height(44.dp),
-        )
-    }
+@Composable
+private fun PresetButton(
+    textRes: Int,
+    enabled: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
+    TextButton(
+        text = stringResource(textRes),
+        enabled = enabled,
+        onClick = onClick,
+        modifier = modifier.height(44.dp),
+    )
+}
 
-    private fun runPreset(
-        context: android.content.Context,
-        preset: String,
-        scope: kotlinx.coroutines.CoroutineScope,
-        onBusy: (Boolean) -> Unit,
-    ) {
-        onBusy(true)
-        scope.launch {
-            val subId = NetPilot.defaultDataSubId()
-            val ok = if (subId >= 0) {
-                runCatching { NetPilot.applyPreset(subId, preset) }.getOrDefault(false)
-            } else {
-                false
-            }
-            onBusy(false)
-            Toast.makeText(
-                context,
-                context.getString(
-                    if (ok) R.string.np_home_result_ok else R.string.np_home_result_fail
-                ),
-                Toast.LENGTH_SHORT,
-            ).show()
+private fun runPreset(
+    context: android.content.Context,
+    preset: String,
+    scope: kotlinx.coroutines.CoroutineScope,
+    onBusy: (Boolean) -> Unit,
+) {
+    onBusy(true)
+    scope.launch {
+        val subId = NetPilot.defaultDataSubId()
+        val ok = if (subId >= 0) {
+            runCatching { NetPilot.applyPreset(subId, preset) }.getOrDefault(false)
+        } else {
+            false
         }
+        onBusy(false)
+        Toast.makeText(
+            context,
+            context.getString(
+                if (ok) R.string.np_home_result_ok else R.string.np_home_result_fail
+            ),
+            Toast.LENGTH_SHORT,
+        ).show()
     }
+}
 
-    private fun openMainPage(context: android.content.Context, page: Int) {
-        context.startActivity(
-            Intent(context, MainActivity::class.java)
-                .putExtra(MainActivity.EXTRA_PAGE, page)
-                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        )
-    }
+private fun openMainPage(context: android.content.Context, page: Int, nav: AppNav?) {
+    context.startActivity(
+        Intent(context, MainActivity::class.java)
+            .putExtra(MainActivity.EXTRA_PAGE, page)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+    )
+    // 从应用内导航栈进来时主界面就在这一页下面：只发 onNewIntent 用户仍停在本页看不到跳转，
+    // 所以顺便弹掉本页。外部 Activity 场景 nav 为 null，保持原行为。
+    nav?.back()
 }

@@ -32,7 +32,8 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Search
+import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 val AppPageContentWindowInsets: WindowInsets
@@ -75,7 +76,7 @@ fun AppPageScaffold(
                     if (topBarSearchAction && openSearch != null) {
                         AppTopAppBarIconAction(onClick = openSearch) {
                             Icon(
-                                imageVector = MiuixIcons.Glass.Search,
+                                imageVector = MiuixIcons.Symbol.Search.toImageVector(),
                                 contentDescription = stringResource(R.string.search_hint),
                                 tint = MiuixTheme.colorScheme.onSurface,
                             )

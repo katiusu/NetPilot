@@ -58,6 +58,9 @@ import io.github.katiusu.netpilot.prefs.ConfigState
 import io.github.katiusu.netpilot.ui.component.AppArrowPreference
 import io.github.katiusu.netpilot.ui.component.AppLazyPage
 import io.github.katiusu.netpilot.ui.component.AppSectionCard
+import io.github.katiusu.netpilot.ui.nav.AppRoute
+import io.github.katiusu.netpilot.ui.nav.LocalAppNav
+import io.github.katiusu.netpilot.ui.nav.openRoute
 import io.github.katiusu.netpilot.ui.screen.about.AboutActivity
 import io.github.katiusu.netpilot.ui.util.LocalPreferenceBackdrop
 import java.io.BufferedReader
@@ -79,13 +82,13 @@ fun SettingsPageView(
     onBottomBarStyleChange: (BottomBarStyle) -> Unit,
     railStyle: RailStyle,
     onRailStyleChange: (RailStyle) -> Unit,
-    predictiveBack: Boolean,
-    onPredictiveBackChange: (Boolean) -> Unit,
     isBlurEnabled: Boolean,
     onBlurEnabledChange: (Boolean) -> Unit,
     extraBottomPadding: Dp = 0.dp,
 ) {
     val context = LocalContext.current
+    // 应用内导航栈；独立 Activity 场景拿不到时 openRoute 回退到 startActivity。
+    val nav = LocalAppNav.current
     val resources = LocalResources.current
     val activity = context as? Activity
 
@@ -387,12 +390,6 @@ fun SettingsPageView(
                         onCheckedChange = onBlurEnabledChange,
                     )
 
-                    SwitchPreference(
-                        title = stringResource(R.string.predictive_back),
-                        summary = stringResource(R.string.predictive_back_summary),
-                        checked = predictiveBack,
-                        onCheckedChange = onPredictiveBackChange,
-                    )
                 }
 
                 AppSectionCard(
@@ -741,7 +738,7 @@ fun SettingsPageView(
                         title = stringResource(R.string.about),
                         summary = appVersion,
                         onClick = {
-                            context.startActivity(Intent(context, AboutActivity::class.java))
+                            openRoute(context, nav, AppRoute.About, AboutActivity::class.java)
                         },
                     )
                 }

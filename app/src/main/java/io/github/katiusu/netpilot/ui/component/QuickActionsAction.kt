@@ -12,7 +12,8 @@ import io.github.katiusu.netpilot.ui.component.pref.QuickActionDialog
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Suppress("unused")
@@ -26,7 +27,7 @@ fun QuickActionsAction(
 
     IconButton(onClick = { showDialog = true }, modifier = modifier) {
         Icon(
-            imageVector = MiuixIcons.Refresh,
+            imageVector = MiuixIcons.Symbol.Refresh.toImageVector(),
             contentDescription = stringResource(R.string.quick_action_title),
             tint = MiuixTheme.colorScheme.onSurface,
         )

@@ -1,6 +1,5 @@
 package io.github.katiusu.netpilot.ui.screen.features
 
-import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -33,6 +32,9 @@ import io.github.katiusu.netpilot.ui.component.pref.HookOptionsPage
 import io.github.katiusu.netpilot.ui.component.pref.HookSection
 import io.github.katiusu.netpilot.ui.screen.about.AboutActivity
 import io.github.katiusu.netpilot.ui.screen.datacard.DataCardActivity
+import io.github.katiusu.netpilot.ui.nav.AppRoute
+import io.github.katiusu.netpilot.ui.nav.LocalAppNav
+import io.github.katiusu.netpilot.ui.nav.openRoute
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
@@ -46,6 +48,8 @@ fun FeaturesPageView(
     extraBottomPadding: Dp = 0.dp,
 ) {
     val context = LocalContext.current
+    // 应用内导航栈；独立 Activity 场景拿不到时 openRoute 回退到 startActivity。
+    val nav = LocalAppNav.current
     val specs = remember { featureSpecs() }
     val sections = remember(specs) { featureSections(specs) }
     var showModePicker by remember { mutableStateOf(false) }
@@ -58,9 +62,9 @@ fun FeaturesPageView(
         onArrowClick = { spec ->
             when (spec.key) {
                 KEY_DATACARD_MANAGE ->
-                    context.startActivity(Intent(context, DataCardActivity::class.java))
+                    openRoute(context, nav, AppRoute.DataCard, DataCardActivity::class.java)
                 KEY_ABOUT ->
-                    context.startActivity(Intent(context, AboutActivity::class.java))
+                    openRoute(context, nav, AppRoute.About, AboutActivity::class.java)
                 KEY_MODE_SWITCH -> showModePicker = true
             }
         },
