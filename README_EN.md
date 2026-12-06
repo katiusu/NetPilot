@@ -27,11 +27,11 @@ It is also a general dual-SIM network manager: manual mode switching, two Quick 
 
 | | |
 |---|---|
-| Package | `com.katiusu.netpilot` |
-| Version | **1.6.0** (`versionCode 2026101800`) |
-| Requires | Android 14+ (minSdk 34 / targetSdk 36) |
-| UI | Jetpack Compose + [Miuix](https://github.com/YuKongA/Miuix) 0.9.4 |
-| Languages | Simplified Chinese / English |
+| Package | `io.github.katiusu.netpilot` |
+| Version | **2.0.4** (`versionCode 27`) |
+| Requires | Android 13+ (minSdk 33 / targetSdk 36 / compileSdk 37.2) |
+| UI | Jetpack Compose + [Miuix](https://github.com/YuKongA/Miuix) 0.9.5-rc04 (Kotlin 2.5.0) |
+| Languages | Simplified Chinese / English / Traditional Chinese |
 | License | [Apache-2.0](LICENSE) |
 
 > **Install**: grab the APK from [Releases](../../releases). Release builds are signed with the project's own release key (SHA-256 `34100875…4c4c`, the same key as 1.0.1/1.1.0, so upgrades install over each other); `debug` builds use the Android debug key and cannot overwrite a release install.
@@ -91,7 +91,7 @@ The app deliberately contains **no vendor-specific branches**. It writes `settin
 
 ### Automation
 
-Broadcast commands `com.katiusu.netpilot.action.*` and events `com.katiusu.netpilot.event.*`, plus a Locale plugin for Tasker. See [`docs/TASKER.md`](docs/TASKER.md). **Off by default since 1.3.0** — the command receiver, the Locale plugin and its config screen are disabled at the system level until you turn on Settings → Features → "Enable Tasker / Locale interface", so Tasker broadcasts cannot wake the app at all. Users upgrading from 1.2.0 must turn it on once.
+Broadcast commands `io.github.katiusu.netpilot.action.*` and events `io.github.katiusu.netpilot.event.*`, plus a Locale plugin for Tasker. See [`docs/TASKER.md`](docs/TASKER.md). **Off by default since 1.3.0** — the command receiver, the Locale plugin and its config screen are disabled at the system level until you turn on Settings → Features → "Enable Tasker / Locale interface", so Tasker broadcasts cannot wake the app at all. Users upgrading from 1.2.0 must turn it on once.
 
 ---
 
@@ -112,6 +112,15 @@ Broadcast commands `com.katiusu.netpilot.action.*` and events `com.katiusu.netpi
 | 1.5.4 | 2026100700 | Deep sleep: while the screen is off the keep-alive heartbeat and the "pull back ASAP" alarm now use non-waking types (`ELAPSED_REALTIME` + `set`, switching back to wake-up types the moment the screen turns on; the app never held a wake lock anyway); network-mode writes now read the mode back from the system and compare bitmasks, so a write the system accepted but did not apply is reported honestly in the log page and the toast (judgement semantics unchanged - a modem "false" still counts as success); stale Shizuku user-service pruning now retries up to 7 times (out to 60 min) and also runs once before the first Shizuku bind. |
 | 1.6.0 | 2026101800 | UI rebuild: the home page is now a status card plus mode / latency stats, info rows and two link groups, with quick actions moved to a secondary page; the about page has project and license sections; the log page is rewritten (tag / body search, five level tabs, a separate mode card, monospace body, three empty states, an overflow menu for sort / copy / share / export / clear, and no viewport jump when changing sort or filter); the update prompt is now a version comparison sheet with scrollable notes plus a single-button notice dialog. New dual-SIM secondary card settings: automatic data-SIM detection (with a manual picker when off) and an always-on guard that keeps the inactive data card on 4G (checked every sample, at most one write per card per 5 minutes, never touches the active card). |
 
+| 2.0.0-rc.1 | 20 | Migrated to the Miuix example project structure; package renamed to `io.github.katiusu.netpilot`; Miuix 0.9.5 and a newer Compose. |
+| 2.0.0-rc.2 | 21 | About-page crash fix; dropdowns became glass cards; continuous-curvature corners. |
+| 2.0.0-rc.3 | 22 | 26 defect fixes (broadcast auth and directed replies, downgrade failures kept for retry, correct key for the secondary SIM, command timeouts, "stop" no longer undone by the service) plus a read-only baseband probe. |
+| 2.0.0 | 23 | Bottom-bar / sidebar styles became enums, in-app changelog, Traditional Chinese, minSdk lowered to 33. |
+| 2.0.1 | 24 | MediaTek AT-direct experimental channel (off by default, root only) and four fixes (pre-release version comparison, language restore, config-import null stream and non-string array elements). |
+| 2.0.2 | 25 | Screen-off steady-state backoff (up to 30 min), battery-saver awareness, animations follow the display refresh rate. |
+| 2.0.3 | 26 | Android 17 specialUse foreground-service crash self-healing (`FgsGate` + a "monitor not running" notification with a one-tap repair). |
+| 2.0.4 | 27 | Single source of truth for state (`Effective`; unconfigured = default policy), tiles and monitor loop aligned with reality, miuix 0.9.5-rc04 with variable symbol icons, predictive back via miuix-nav, dual-SIM and backup consistency, state-contract unit tests in CI. |
+
 > Per-version details are no longer duplicated here: measurements live in [`docs/POWER_REPORT.md`](docs/POWER_REPORT.md) and acceptance steps in [`docs/TESTING.md`](docs/TESTING.md) (both Chinese).
 > Licence: copies distributed as 1.0.1 and earlier (including the 1.0.1 APK in Releases) remain GPL-3.0 and that grant cannot be revoked; from 1.1.0 onwards this project is released under Apache-2.0 — see [`docs/PROVENANCE.md`](docs/PROVENANCE.md).
 ## Privacy
@@ -122,20 +131,21 @@ NetPilot **uploads nothing**. Its only network requests are the ping probe and �
 
 ## Build
 
+Builds run **only on GitHub Actions**; nothing is compiled locally:
+
 ```bash
-git clone https://github.com/katiusu/NetPilot.git
-cd NetPilot
-bash _build.sh :app:assembleDebug     # output: app/build/outputs/apk/debug/app-debug.apk
+# either push to main, or GitHub -> Actions -> Build -> Run workflow
 ```
 
-A standard Android Gradle project (Kotlin 2.2 + AGP 8.x + Compose) — open it in Android Studio if you prefer. `minSdk 34`.
+CI runs `tools/guard_state.sh` → `:app:testDebugUnitTest` → `:app:assembleRelease` → APK structure checks, and uploads the artifact `netpilot-release`. Release signing is injected from repository secrets (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`); without them the build falls back to the debug key so it still produces an APK.
+
+Toolchain: JDK 21 · Gradle 9.7.1 · AGP 9.4.1 · Kotlin 2.5.0 · `compileSdk 37.2` with `build-tools;36.0.0`.
 
 <details>
-<summary>Build environment notes (low-memory container / restricted network)</summary>
+<summary>Build pitfalls we already hit</summary>
 
-1. Project-level `org.gradle.jvmargs` in `gradle.properties` is ignored by Gradle — the JVM starts before the project config is read. `_build.sh` therefore passes `-Dorg.gradle.jvmargs` on the command line and sets `kotlin.compiler.execution.strategy=in-process`.
-2. If `dl.google.com` / `repo.maven.apache.org` are unreachable, an `init.gradle` can redirect repositories to a mirror.
-3. Check `_build.sh`'s `=== EXIT=…` line for success; **do not pipe the script into `tail`**, that swallows the exit code.
+1. AGP 9 **does not create a release-variant unit-test task**; CI must call `:app:testDebugUnitTest` (`testReleaseUnitTest` fails with *task not found*).
+2. miuix 0.9.5-rc04 ships **JVM target 21** bytecode; a Compose inline of it fails with `Cannot inline bytecode built with JVM target 21 into bytecode built with JVM target 11` unless `compileOptions` is also 21.
 
 </details>
 
@@ -143,9 +153,11 @@ A standard Android Gradle project (Kotlin 2.2 + AGP 8.x + Compose) — open it i
 
 ## Known limitations
 
-**This APK compiles, its components are complete, its signature is valid and its dependency graph is cycle-free — but not a single on-device privileged write has been verified.** The development device (Redmi K40 / HyperOS / Android 15) blocks `app_process`, `su`, `settings put` and `dumpsys telephony.registry` by device policy, so no end-to-end test was possible.
+**Verification status**: 2.0.3 / 2.0.4 were verified end-to-end on a Redmi K40 (HyperOS / Android 17 / SDK 37) — cold start, specialUse foreground-service self-healing, the app-op being patched to `allow` automatically, and the monitor loop plus downgrade gating. **The predictive-back animation and some UI details were not checked frame by frame**, and earlier-model write behaviour has not been re-regressed.
 
-Still unverified: whether `app_process` really runs under HyperOS; the Shizuku UserService binding; the Tasker/Locale protocol constants; actual QS tile rendering; and whether SINR is readable on a given modem (the code falls back from `signalStrength` to `allCellInfo` and reports structured failure reasons). Disabling carrier aggregation is out of scope — a limitation shared by every non-root approach.
+Still unverified: `app_process` on other ROMs; the Shizuku UserService binding on non-MIUI devices; the Tasker/Locale protocol constants (no Tasker on the dev device); actual QS tile rendering; and whether SINR is readable on a given modem (the code falls back from `signalStrength` to `allCellInfo` and reports structured failure reasons). Disabling carrier aggregation is out of scope — a limitation shared by every non-root approach.
+
+Predictive-back animations only track your finger under gesture navigation; with three-button navigation the system does not play a predictive exit animation (platform behaviour, not an app bug).
 
 ---
 

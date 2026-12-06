@@ -6,12 +6,13 @@
 
 双卡各管各的 · Wi-Fi 规则库 · 后台保活 · Tasker 接口 · Root 优先 / Shizuku 兜底
 
-![Android](https://img.shields.io/badge/Android-14%2B-3DDC84?logo=android&logoColor=white)
-![Kotlin](https://img.shields.io/badge/Kotlin-2.2-7F52FF?logo=kotlin&logoColor=white)
-![Compose](https://img.shields.io/badge/Jetpack%20Compose-Miuix%200.9.4-4285F4)
+![Android](https://img.shields.io/badge/Android-13%2B-3DDC84?logo=android&logoColor=white)
+![Kotlin](https://img.shields.io/badge/Kotlin-2.5-7F52FF?logo=kotlin&logoColor=white)
+![Compose](https://img.shields.io/badge/Jetpack%20Compose-Miuix%200.9.5--rc04-4285F4)
 ![License](https://img.shields.io/badge/License-Apache--2.0-blue)
+![Release](https://img.shields.io/badge/Release-2.0.4-2ea44f)
 
-[English](README_EN.md) · [测试指南](docs/TESTING.md) · [代码来源追溯](docs/PROVENANCE.md) · [Tasker 接口](docs/TASKER.md) · [快捷磁贴](docs/QS_TILE.md)
+[English](README_EN.md) · [下载](../../releases/latest) · [测试指南](docs/TESTING.md) · [代码来源追溯](docs/PROVENANCE.md) · [Tasker 接口](docs/TASKER.md) · [快捷磁贴](docs/QS_TILE.md)
 
 </div>
 
@@ -32,11 +33,11 @@ NetPilot 把这个判断和切换自动化：
 
 | | |
 |---|---|
-| 包名 | `com.katiusu.netpilot` |
-| 版本 | **1.6.0**（`versionName = "1.6.0"`，`versionCode = 2026101800`） |
-| 系统要求 | Android 14+（minSdk 34 / targetSdk 36） |
-| 界面 | Jetpack Compose + [Miuix](https://github.com/YuKongA/Miuix) 0.9.4 |
-| 语言 | 简体中文 / English |
+| 包名 | `io.github.katiusu.netpilot` |
+| 版本 | **2.0.4**（`versionName = "2.0.4"`，`versionCode = 27`） |
+| 系统要求 | Android 13+（minSdk 33 / targetSdk 36 / compileSdk 37.2） |
+| 界面 | Jetpack Compose + [Miuix](https://github.com/YuKongA/Miuix) 0.9.5-rc04（Kotlin 2.5.0） |
+| 语言 | 简体中文 / English / 繁體中文 |
 | 许可证 | [Apache-2.0](LICENSE) |
 
 > **安装**：从 [Releases](../../releases) 下载 APK 直接安装。发布包用项目自有 release key 签名；`debug` 构建是 Android Debug 签名，两者签名不同、不能互相覆盖安装（换签名需先卸载）。
@@ -106,9 +107,9 @@ Ping 走 **HTTP 首字节时间**，默认目标是**必应的 `http://www.bing.
 
 选「自定义」时展开两行独立开关（默认「网络质量自动降级」开、「连 Wi-Fi 时降为 4G」关）；总开关关掉时整块淡出，单个子项关掉时只有该行淡出。
 
-> **每卡策略是真的生效的**，不只是界面状态。监控侧的降级引擎是全局单实例、只作用于「当前默认数据卡」，
-> 所以通过 `core/NetPilotEvents.kt` 的 `qualityDowngradeAllowed(subId)` 回调把「这张卡有没有资格降级」反查回数据卡策略
-> —— 依赖倒置：`monitor` 不反向 import `datacard`，依赖图不成环。未接线时默认放行，避免出现「功能开着却不降级」的假状态。
+> **每卡策略是真的生效的**，不只是界面状态，而且「界面显示的」和「引擎用的」是同一个值：
+> 2.0.4 起全部收敛到 `core/state/Effective.kt` 的单一真源。未在双卡页改过的卡不再等于「未启用」——**未配置 = 默认策略**，
+> 并且真正尊重每张卡的总开关（`SimPolicy.enabled`）。历史上前者分裂成过「界面已启用、引擎按 null 跳过」的假状态。
 > **门控只拦「进入降级」，不拦「恢复」**——否则用户中途关掉策略会把这张卡永久锁在 4G。
 
 ### 4. Wi-Fi 规则库：连上指定 Wi-Fi 时换默认数据卡
@@ -139,6 +140,11 @@ Ping 走 **HTTP 首字节时间**，默认目标是**必应的 `http://www.bing.
 > 已知边界：Doze 会推迟/合并不精确闹钟；少数 OEM 不回调 `onTaskRemoved`；系统里点「强行停止」后不投递任何闹钟。
 > 用户主动停（`ACTION_STOP`）会清掉「希望运行」标记，心跳**不会**再拉回来——否则用户永远关不掉。
 
+> **Android 17 的 specialUse 前台服务收紧**：除了权限，还多一道 app-op。ROM 默认把它置成 `ignore` 时，
+> `onCreate` 里的 `startForeground` 会抛 `SecurityException`，被系统判成「Unable to create service」直接带走进程（表现就是冷启动闪退）。
+> 2.0.3 起所有 `startForeground` 走 `startForegroundSafe()`：接住异常 → 用 root 把 app-op 补成 `allow` 再重试 → 仍失败就降级成一条带「立即修复」按钮的「监控未启动」通知。
+> 起服务前的四条入口（总开关 / 磁贴 / Tasker / 开机自启）都会先过 `core/monitor/FgsGate.kt` 做授权自检。
+
 ### 7. 监控仪表盘 + 运行日志
 
 - **监控页**：实时 RSRP / SINR / Ping / 制式 / 运营商 / Wi-Fi SSID / 当前特权通道 / 降级状态机阶段；顶层有 5 秒快速采样（检测到降级进行中时会跳过采样，避免把分钟级判定压成十几秒）。
@@ -165,14 +171,24 @@ Ping 走 **HTTP 首字节时间**，默认目标是**必应的 `http://www.bing.
 
 ### 9. 自动化接口（Tasker / 广播）
 
-- **安全广播**：发命令 `com.katiusu.netpilot.action.*`，收事件 `com.katiusu.netpilot.event.*`
+- **安全广播**：发命令 `io.github.katiusu.netpilot.action.*`，收事件 `io.github.katiusu.netpilot.event.*`
 - **Locale 插件**：Tasker 的「插件 → NetPilot」里直接配置动作与条件
 
 - **总开关（1.3.0，默认关）**：功能页 →「自动化接口」→「启用 Tasker / Locale 接口」。关着时命令接收器、Locale 插件与插件配置界面被**系统层面禁用**，Tasker 广播连派发都不会发生（不是「收到再忽略」，而是彻底的零唤醒）。**从 1.2.0 升级上来的用户需要重新打开一次。**
 
 详见 [`docs/TASKER.md`](docs/TASKER.md) 与 [`docs/QS_TILE.md`](docs/QS_TILE.md)。
 
-### 10. 版本历史
+### 10. 界面与导航（2.0.x）
+
+- **预测性返回是真的了**：2.0.4 起页面栈迁到 miuix-nav（`NavDisplay` + `PredictiveBackHandler`），返回手势跟手、退场动画由库提供（`NavTransitions.MiuixDefault`）。
+  2.0.1–2.0.3 里那个「预测性返回」开关从来没生效过——它反射改的是本进程的 `ApplicationInfo` 副本，系统判定根本不看那份；2.0.4 已连同反射代码一起删掉。
+- **图标只用库里的**：全部换成 `miuix-icons-symbol`（`VariableSymbol` + `Symbol()` / `toImageVector(weight)`），箭头类用 `SymbolWeights.Light` 细字重；不手绘、不回退已停更的旧图标模块。
+- **外观**：Miuix 0.9.5 主题控制器，深色 / 浅色 / Monet 跟随系统（或强制）；底栏形态（柔光玻璃 / 液态玻璃）与宽屏侧栏（无 / 顶部 / 左侧）是枚举偏好，组合不出非法态；省电模式下锁 60 帧、关毛玻璃。
+- **关于页**分「项目」「第三方许可证」两节；更新弹窗是版本对比 + 可滚动说明；changelog 打包进 assets，设置页与关于页都能看。
+- **语言**：简体中文 / English / 繁體中文，可跟随系统或强制切换（切回跟随系统会重载进程默认语言）。
+- **状态契约测试进 CI**：`core/state/Effective.kt` 是唯一真源，旁路读写会被 `tools/guard_state.sh` 与 JVM 单测拦下，构建直接失败。
+
+### 11. 版本历史
 
 | 版本 | versionCode | 主要内容 |
 |---|---|---|
@@ -188,6 +204,14 @@ Ping 走 **HTTP 首字节时间**，默认目标是**必应的 `http://www.bing.
 | 1.5.3 | 2026100601 | 后台耗电：息屏 HTTP 探测降到最多 5 分钟一次；制式读带 5 分钟记忆（不再每个采样周期 fork 一次特权进程）；降级状态落盘与日志落盘加脏检查 / 分档窗口；功能页制式列表每项间距 6 dp、按标签去重同名项（0/3、10/22），并在 5G/4G/3G/2G 每组各加一行「自动适配运营商」（按本机 SIM 解析，4G/3G/2G 用逐级去掉更高代际的位掩码表，全部条目保留）；修掉 Shizuku 孤儿用户服务进程清扫永久失效（门控顺序 + 启动 4 次有界重试 + 回收数写进日志页）；不再把「页面离开组合导致的协程取消」误报成 binder 调用失败（日志页的 a80/b80 假 WARN）。 |
 | 1.5.4 | 2026100700 | 深睡眠：锁屏期间保活心跳与「尽快拉回」闹钟改用**不唤醒**类型（`ELAPSED_REALTIME` + `set`，亮屏瞬间自动切回唤醒型；本应用从不持有 wake lock）；制式写入新增**系统回读确认** —— 写完读回真值并按位掩码比对，写入被系统收下但没生效时日志与 Toast 如实提示（判定语义未改：modem 返回 false 仍不算失败）；Shizuku 孤儿用户服务清扫重试扩到 7 次（最远 60 分钟），并在**首次选用 Shizuku 之前**补清一次。 |
 | 1.6.0 | 2026101800 | 界面重构：主页改为「监控状态 + 制式 / 延迟 + 信息行 + 两组入口」，快速操作移入二级页；关于页分「项目」「第三方许可证」两节；日志页重写（tag / 正文搜索、五档等级标签栏、日志档位独立卡、等宽正文、三种空态、右上角「更多」下拉含排序 / 复制 / 分享 / 导出 / 清空，切排序与筛选不再跳动视口）；更新弹窗改为版本对比 + 可滚动内容 + 单按钮提示。新增双卡「次卡」设置：上网卡编号自动检测（关时可手动指定卡号）与「非活跃数据卡自动 4G」守护（每轮采样纠正、每卡 5 分钟最多写一次、只写非上网卡）。 |
+| 2.0.0-rc.1 | 20 | 工程迁到 Miuix 示例结构、包名改为 `io.github.katiusu.netpilot`、Miuix 0.9.5 与新版 Compose。 |
+| 2.0.0-rc.2 | 21 | 修关于页闪退；下拉菜单改玻璃卡片；连续曲率圆角。 |
+| 2.0.0-rc.3 | 22 | 26 项缺陷修复（广播鉴权与回执定向、降级写回失败不丢记录、副卡写对键、命令超时、停止监控不被自身翻回）+ 基带只读探测。 |
+| 2.0.0 | 23 | 底栏 / 侧栏改枚举偏好、内置更新日志、新增繁體中文、minSdk 降到 33、预测性返回入口。 |
+| 2.0.1 | 24 | 联发科 AT 直写实验通道（默认关，仅 root）+ 4 项修复（预发布版号比较、切回跟随系统语言、配置导入空流与非字符串数组元素）。 |
+| 2.0.2 | 25 | 息屏静止退避（间隔最多放大到 30 分钟）、系统省电模式感知、动画跟随刷新率。 |
+| 2.0.3 | 26 | Android 17 specialUse 前台服务闪退自愈（`FgsGate` + 「监控未启动」通知带立即修复）。 |
+| 2.0.4 | 27 | 状态单一真源 `Effective`（未配置 = 默认策略）、磁贴/循环与真实状态对齐、miuix 0.9.5-rc04 + 可变符号图标、miuix-nav 预测性返回、双卡与备份一致性、状态契约单测进 CI。 |
 
 > 逐版细节不再堆在 README 里：前后量化数据见 [`docs/POWER_REPORT.md`](docs/POWER_REPORT.md)，验收步骤见 [`docs/TESTING.md`](docs/TESTING.md)。
 > 许可：1.0.1 及更早的已分发副本（含 Releases 里的 1.0.1 APK）按 GPL-3.0 授权且不可撤回；自 1.1.0 起以 Apache-2.0 发布，方法、实测相似度与复现命令见 [`docs/PROVENANCE.md`](docs/PROVENANCE.md)。
@@ -225,20 +249,23 @@ Ping 走 **HTTP 首字节时间**，默认目标是**必应的 `http://www.bing.
 
 ## 自己构建
 
+本项目**只在 GitHub Actions 里编译**，本地不跑 Gradle：
+
 ```bash
-git clone https://github.com/katiusu/NetPilot.git
-cd NetPilot
-bash _build.sh :app:assembleDebug     # 产物 app/build/outputs/apk/debug/app-debug.apk
+# 方式一：推到 main（push 触发）
+# 方式二：GitHub → Actions → Build → Run workflow（workflow_dispatch）
 ```
 
-标准 Android Gradle 工程（Kotlin 2.2 + AGP 8.x + Compose）。用 Android Studio 直接打开也可以，`minSdk 34`。
+CI 依次执行 `tools/guard_state.sh` → `:app:testDebugUnitTest` → `:app:assembleRelease` → APK 结构校验（含 `AndroidManifest.xml` / `resources.arsc` 与条目数下限），产物在 run 的 Artifacts 里（`netpilot-release`）。release 签名从仓库 secrets 注入：`KEYSTORE_BASE64`、`KEYSTORE_PASSWORD`、`KEY_ALIAS`、`KEY_PASSWORD`；缺省时回落到 debug 签名，保证仍能出包。
+
+工具链：JDK 21 · Gradle 9.7.1 · AGP 9.4.1 · Kotlin 2.5.0 · `compileSdk 37.2`（CI 装 `platforms;android-37.2` + `build-tools;36.0.0`）。本地用 Android Studio 看代码即可，不需要装 SDK。
 
 <details>
-<summary>开发环境备注（低内存容器 / 国内网络）</summary>
+<summary>为什么不在本地编译（踩过的坑）</summary>
 
-1. **项目级 `gradle.properties` 里的 `org.gradle.jvmargs` 对 Gradle 无效**——JVM 在读取工程配置之前就已启动，真正生效的是 `$GRADLE_USER_HOME/gradle.properties`。在只有 7.5 G 内存的容器里用默认 `-Xmx1536m` 会反复 `Gradle build daemon disappeared unexpectedly`。`_build.sh` 用命令行显式 `-Dorg.gradle.jvmargs="-Xmx1152m …"` 解决，并配了 `kotlin.compiler.execution.strategy=in-process`（避免再起第二个 Kotlin 守护进程）。
-2. 若 `dl.google.com` / `repo.maven.apache.org` 不可达，可用 `init.gradle` 把仓库替换为镜像；`local.properties` 里的 `sdk.dir` 指向本机 SDK。
-3. 判断构建成败请看 `_build.sh` 的 `=== EXIT=…` 行或 `/tmp/np_build.log`，**不要用 `| tail` 接脚本**，那会吞掉退出码。
+1. 本工程历史上在 7.5 G 内存容器里编译过，需要手工压 `-Xmx` 并关掉 `lintVital`，还常被 OOM killer 打断；交给 CI 后这堆配置全部不需要了。
+2. AGP 9 **不生成 release 变体的单测任务**，CI 里必须用 `:app:testDebugUnitTest`（写 `testReleaseUnitTest` 会直接 task not found）。
+3. miuix 0.9.5-rc04 的 AAR 是 **JVM target 21** 字节码，Compose 内联它时项目 `compileOptions` 必须也是 21，否则报 `Cannot inline bytecode built with JVM target 21 into bytecode built with JVM target 11`。
 
 </details>
 
@@ -247,33 +274,40 @@ bash _build.sh :app:assembleDebug     # 产物 app/build/outputs/apk/debug/app-d
 ## 目录结构
 
 ```
-app/src/main/java/com/katiusu/netpilot/
+app/src/main/java/io/github/katiusu/netpilot/
 ├── core/
-│   ├── NetPilot.kt              # 门面：UI / Tasker / QS 磁贴的唯一入口
+│   ├── NetPilot.kt              # 门面：UI / Tasker / QS 磁贴的唯一入口（写操作都收口到这里）
 │   ├── NetPilotEvents.kt        # 事件总线 + 每卡降级门控回调（切断 monitor ↔ datacard 包循环）
 │   ├── BootReceiver.kt          # 开机自启（受服务总开关约束）
 │   ├── ServicesGate.kt          # 后台服务总开关（只读写配置，无副作用）
 │   ├── PermissionGuide.kt       # 权限 / 自启动 / 省电引导的判定与跳转
+│   ├── state/                   # Effective：状态单一真源（未配置 = 默认策略）
 │   ├── mode/                    # NetworkMode（34 制式）+ 位掩码映射
-│   ├── priv/                    # 特权层：ControlManager / Root / Shizuku / 反射 / WriteCompat
-│   ├── monitor/                 # 采样（SignalReader）/ 判定 / 状态机 / 前台服务 / 日志
+│   ├── radio/                   # 基带只读探测（高通 / 联发科 / 三星 / 紫光）
+│   ├── priv/                    # 特权层：ControlManager / Root / Shizuku / 反射 / WriteCompat / AT 通道
+│   ├── monitor/                 # 采样（SignalReader）/ 判定 / 状态机 / 前台服务 / FgsGate / 日志
 │   ├── keepalive/               # 心跳闹钟 + 被杀后重启接收器
-│   ├── datacard/                # 双卡策略（SimPolicyMode）+ Wi-Fi 规则引擎
+│   ├── datacard/                # 双卡策略（SimPolicyMode）+ Wi-Fi 规则引擎 + 非活跃卡守护
 │   ├── qs/                      # 两个 QS 磁贴
 │   ├── tasker/                  # 广播 + Locale 插件 + 桥接 + TaskerGate（接口总开关）
 │   └── update/                  # 检查 GitHub Releases 更新（只查、只提示、不静默安装）
 ├── ui/
+│   ├── nav/                     # miuix-nav 页面栈 + 预测性返回
+│   ├── icons/                   # 符号图标封装（miuix-icons-symbol）
+│   ├── theme/                   # Miuix 主题 / 颜色 / 字体 / 省电模式
 │   ├── screen/                  # 首页 / 功能 / 监控 / 日志 / 设置 / 数据卡 / 关于
 │   └── component/               # 权限弹窗、液态玻璃导航栏等
+├── device/ prefs/ bridge/ util/ # 设备信息 / 偏好存储 / 跨进程桥 / 通用工具
 └── tasker/TaskerEditActivity.kt # Locale 插件配置界面
 ```
+
+测试与门禁：`app/src/test/`（JVM 单测，含状态契约）、`tools/guard_state.sh`（拦旁路读写）、`.github/workflows/build.yml`（唯一编译入口）。
 
 ---
 
 ## 已知边界 / **未验证项**（请务必读）
 
-**这个 APK 编译通过、组件齐全、签名有效、静态审查无循环依赖——但没有任何一条真机写入行为被验证过。**
-原因：开发机（Redmi K40 / HyperOS / Android 15）的设备策略拦截了 `app_process`、`su`、`settings put`、`dumpsys telephony.registry`，无法做端到端实测。
+**真机验证进度**：2.0.3 / 2.0.4 已在 Redmi K40（HyperOS / Android 17 / SDK 37）上完成端到端验证——冷启动、specialUse 前台服务自愈、app-op 自动补 allow、监控循环与降级门控。**但返回手势动画与部分界面细节没有逐帧肉眼验收**，历史机型上的写入行为也未逐一回归。
 
 因此以下假设**仍是假设**：
 
@@ -291,6 +325,7 @@ app/src/main/java/com/katiusu/netpilot/
 - **SINR 的失败原因只显示互斥的一条**：例如「当前制式不上报 SINR」与「定位服务未开」同时成立时，只显示前者。
 - **UI 里手动切制式 / 换卡不会发 `MODE_CHANGED` / `DATA_SIM_CHANGED` 广播**，只有广播命令与 Locale 插件路径会发（Tasker 自动化若依赖这两个事件需注意）。
 - 降级磁贴通过通道显示名（`"Root"` / `"Shizuku"`）判断是否有特权通道，改名会一起改。
+- **预测性返回动画只在手势导航下跟手**：三键导航点返回时系统不播预测性退场，这是平台行为，不是本应用的问题。
 
 ---
 
